@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button, Card, Empty, ErrorBox, Field, Input, PageHeader, Select, StatusBadge, Table, Tabs } from '../components/ui';
 import { api, ApiError, download, upload } from '../lib/api';
 import { cachedGet, flush, isNetworkError, queue, type Photo } from '../lib/offline';
-import { addDays, formatDate, formatJOD, formatTime, localToIso, ymd } from '../lib/format';
+import { addDays, formatDate, formatMins, formatJOD, formatTime, localToIso, ymd } from '../lib/format';
 import { useI18n } from '../lib/i18n';
 import { locate } from '../lib/location';
 import { nameOf, useList } from '../lib/lookups';
@@ -74,7 +74,7 @@ function MyTime() {
         <Table head={['In', 'Out', 'Worked (min)', 'Status', '']}>
           {q.data?.map((e) => (
             <tr key={e.id}>
-              <td className="px-3 py-2 text-xs">{formatDate(e.clockIn)}</td><td className="px-3 py-2 text-xs">{formatDate(e.clockOut)}</td><td className="px-3 py-2">{e.workedMinutes ?? '-'}</td>
+              <td className="px-3 py-2 text-xs">{formatDate(e.clockIn)}</td><td className="px-3 py-2 text-xs">{formatDate(e.clockOut)}</td><td className="px-3 py-2">{formatMins(e.workedMinutes)}</td>
               <td className="px-3 py-2"><StatusBadge status={e.status} /></td>
               <td className="px-3 py-2 text-end">{e.status !== 'APPROVED' && <Button variant="ghost" onClick={() => setSel(e.id)}>Request correction</Button>}</td>
             </tr>

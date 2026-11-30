@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormEvent, ReactNode, useEffect, useState } from 'react';
 import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Select, StatusBadge, Table } from '../components/ui';
-import { api, blobUrl, upload } from '../lib/api';
+import { api, blobUrl, download, upload } from '../lib/api';
 import { formatDate, formatJOD } from '../lib/format';
 import { useI18n } from '../lib/i18n';
 import { nameOf, useList } from '../lib/lookups';
@@ -181,7 +181,7 @@ function UserInfo({ e }: { e: any }) {
   return (
     <Section title="User info" form={e.isHr ? (close) => <UserForm e={e} close={close} /> : undefined}>
       <Photo e={e} />
-      <div className="mt-3"><Facts items={[['Name', <>{e.name}{e.nameAr && <span className="block" dir="rtl">{e.nameAr}</span>}</>], ['Employment number', e.number], ['Status', <StatusBadge status={e.status} />], ['Phone', e.phone], ['Email', e.email]]} /></div>
+      <div className="mt-3"><Facts items={[['Name', <>{e.name}{e.nameAr && <span className="block" dir="rtl">{e.nameAr}</span>}</>], ['Employment number', e.number], ['Status', <><StatusBadge status={e.status} />{e.status === 'ONBOARDING' && <span className="block text-xs text-slate-500">Becomes active on {day(e.hireDate)}</span>}</>], ['Phone', e.phone], ['Email', e.email]]} /></div>
       {e.permit && <div className="mt-3 -ms-2"><PermitBadge permit={e.permit} /></div>}
       {access.data?.user && <ResetPassword id={e.id} />}
     </Section>
@@ -300,6 +300,29 @@ function SalaryPackage({ e }: { e: any }) {
         </div>
       )}
     </Section>
+  );
+}
+
+function Documents({ id }: { id: string }) {
+  const docs = useQuery({ queryKey: ['employee-documents', id], queryFn: () => api<{ id: string; type: string; filename: string; createdAt: string }[]>(`/employees/${id}/documents`), retry: false });
+  const get = useMutation({ mutationFn: (d: { id: string; filename: string }) => download(`/documents/${d.id}/download`, d.filename) });
+  return (
+    <Card title="Documents">
+      <ErrorBox error={docs.error ?? get.error} />
+      {docs.data?.length === 0 ? <Empty>No documents on file.</Empty> : (
+        <Table head={['Document', 'File', 'Added', '']}>
+          {docs.data?.map((d) => (
+            <tr key={d.id}>
+              <td className="px-3 py-2 font-medium">{label(d.type)}</td>
+              <td className="break-all px-3 py-2 text-xs">{d.filename}</td>
+              <td className="px-3 py-2 text-xs">{formatDate(d.createdAt)}</td>
+              <td className="px-3 py-2 text-end"><Button variant="ghost" onClick={() => get.mutate(d)}>Download</Button></td>
+            </tr>
+          ))}
+        </Table>
+      )}
+      <p className="mt-2 text-xs text-slate-500">The IBAN number is under Personal info, Show.</p>
+    </Card>
   );
 }
 
@@ -444,6 +467,7 @@ export default function EmployeeProfile({ id }: { id: string }) {
           <Button type="submit">Add</Button>
         </form>
       </Card>
+      {hq && <Documents id={id} />}
       {hq && <AccessCard e={e} />}
         {hq && (
           <Section title="Payroll ratios" form={(close) => <RatesForm e={e} close={close} />}>

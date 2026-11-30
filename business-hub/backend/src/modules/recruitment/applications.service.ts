@@ -139,6 +139,7 @@ export class ApplicationsService {
       offer: offer && ['SENT', 'ACCEPTED', 'DECLINED'].includes(offer.status) ? { status: offer.status, startDate: offer.startDate } : null,
       documents: documents.map((d) => ({ type: d.type, status: d.status, note: d.status === 'REJECTED' ? d.note : null })),
       rejection: app.status === 'REJECTED' ? { reason: REJECTION_REASONS[app.rejectionReason ?? '']?.en ?? null, reasonAr: REJECTION_REASONS[app.rejectionReason ?? '']?.ar ?? null, appealOpen: app.appeals.some((a) => a.status === 'OPEN'), appealableUntil } : null,
+      detailsGiven: !!(app.intake as Record<string, unknown> | null)?.personalEncrypted,
       rights: { withdraw: !['HIRED', 'WITHDRAWN'].includes(app.status), erase: !['ONBOARDING', 'OFFER_PENDING', 'HIRED'].includes(app.status), humanInterview: !!live },
     };
   }

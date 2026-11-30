@@ -118,6 +118,40 @@ describe('M17 contract templates', () => {
     await post(`/applications/${(await advanced()).id}/offer`, hr.token, offerBody({ templateId: t.id })).expect(400);
   });
 
+  it('refuses a document with no markers, which would be sent out blank', async () => {
+    expect((await send('/contract-templates', docx('Employee: ________'), { name: 'Blank' }).expect(400)).body.message).toMatch(/no markers/i);
+  });
+
+  it('puts the candidate\'s own details into the contract before they can sign it', async () => {
+    const file = docx('{{employee_name}} | ID {{national_id}} | born {{date_of_birth}} | {{address}} | {{iban}}');
+    const t = (await send('/contract-templates', file, { name: 'With details' }).expect(201)).body;
+    const a = await advanced();
+    const offer = (await post(`/applications/${a.id}/offer`, hr.token, offerBody({ templateId: t.id })).expect(201)).body;
+    const base = `/apply/status/${a.trackingToken}`;
+    const details = { nationalId: '9871234567', dateOfBirth: '1999-04-12', address: 'Rainbow St 10', iban: 'JO94CBJO0010000000000131000302' };
+    const sign = () => http.post(`${base}/offer/accept`).send({ signatureName: 'Sara', agree: true });
+    await http.post(`${base}/personal-details`).send(details).expect(409); // not sent yet
+    await post(`/offers/${offer.id}/send`, hr.token).expect(201);
+    expect((await http.get(`${base}/offer`).expect(200)).body).toMatchObject({ needsDetails: true, needsIban: true, detailsGiven: false });
+    expect((await bytes(`${base}/offer/contract`).expect(200)).body.toString()).toContain('ID ________');
+    await sign().expect(409); // details come first
+    await http.post(`${base}/personal-details`).send({ ...details, iban: undefined }).expect(400);
+    converter.fail = true;
+    await http.post(`${base}/personal-details`).send(details).expect(503);
+    expect((await http.get(`${base}/offer`).expect(200)).body.detailsGiven).toBe(false);
+    converter.fail = false;
+    // The template changing after the offer was made must not change this offer's wording.
+    await send(`/contract-templates/${t.id}/file`, docx('other {{employee_name}}'), {}, 'v2.docx', hr.token, 'put').expect(200);
+    await http.post(`${base}/personal-details`).send({ ...details, address: 'Wrong street' }).expect(201);
+    await http.post(`${base}/personal-details`).send(details).expect(201); // correctable until signed
+    const pdf = (await bytes(`${base}/offer/contract`).expect(200)).body.toString();
+    expect(pdf).toContain('ID 9871234567 | born 1999-04-12 | Rainbow St 10 | JO94CBJO0010000000000131000302');
+    await sign().expect(201);
+    await http.post(`${base}/personal-details`).send(details).expect(409); // fixed once signed
+    expect((await http.get(base).expect(200)).body.detailsGiven).toBe(true);
+    expect((await bytes(`/offers/${offer.id}/contract`, hr.token).expect(200)).body.toString()).toBe(pdf);
+  });
+
   it('an offer without a template still uses the built-in text', async () => {
     const a = await advanced();
     const offer = (await post(`/applications/${a.id}/offer`, hr.token, offerBody()).expect(201)).body;

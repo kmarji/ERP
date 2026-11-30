@@ -27,7 +27,9 @@ export class RetentionService {
 
     for (const a of c.applications) {
       const docIds = [a.interview?.recordingDocId].filter((x): x is string => !!x);
-      const docs = await this.prisma.db.evidenceDocument.findMany({ where: { OR: [{ id: { in: docIds } }, { subjectType: 'Application', subjectId: a.id }, ...(a.interview ? [{ subjectType: 'Interview', subjectId: a.interview.id }] : [])] } });
+      // Contracts of offers that never became a hire print the candidate's identity and bank details.
+      const offers = await this.prisma.db.offer.findMany({ where: { applicationId: a.id }, select: { id: true } });
+      const docs = await this.prisma.db.evidenceDocument.findMany({ where: { OR: [{ id: { in: docIds } }, { subjectType: 'Offer', subjectId: { in: offers.map((o) => o.id) } }, { subjectType: 'Application', subjectId: a.id }, ...(a.interview ? [{ subjectType: 'Interview', subjectId: a.interview.id }] : [])] } });
       for (const doc of docs) await this.storage.delete(doc.storageKey).catch((e) => this.log.warn(`could not delete ${doc.storageKey}: ${e.message}`));
       await this.prisma.db.evidenceDocument.deleteMany({ where: { id: { in: docs.map((x) => x.id) } } });
       if (a.interview) await this.prisma.db.interview.updateMany({ where: { id: a.interview.id }, data: { transcript: [], consent: undefined, recordingDocId: null } });

@@ -19,7 +19,7 @@ import { WF03 } from '../recruitment/recruitment.workflow';
 import { ApprovalDecidedEvent, APPROVAL_DECIDED, ApprovalService } from '../workflow-engine/approval.service';
 import { WorkflowEngineService } from '../workflow-engine/workflow-engine.service';
 import { buildContract } from './contract';
-import { fillTemplate } from './contract-template';
+import { checkTemplate, fillTemplate, PERSONAL } from './contract-template';
 import { PdfConverter } from './pdf';
 import { ContractTemplatesService } from './templates.service';
 
@@ -35,6 +35,26 @@ export interface OfferInput {
 }
 
 const OFFER_ACTION = 'offer.approve';
+
+export interface PersonalDetails { nationalId: string; dateOfBirth: string; address: string; iban?: string }
+
+interface ContractData {
+  number: string;
+  madeOn: Date;
+  candidateName: string;
+  position: { title: string; titleAr: string | null };
+  branch: string;
+  employer: { name: string; taxNumber: string | null };
+  contractType: string;
+  startDate: string;
+  endDate?: string;
+  salaryBasic: ReturnType<typeof money>;
+  allowances: { name: string; amount: number }[];
+  probationMonths: number;
+  weeklyHours: string;
+}
+// Left visible in the draft until the candidate supplies the value.
+const BLANK = '________________';
 
 @Injectable()
 export class OnboardingService {
@@ -110,31 +130,22 @@ export class OnboardingService {
       weeklyHours: String(input.weeklyHours ?? 48),
     });
     // Made before the offer is saved, so a template problem leaves no half-made offer.
-    let pdf: Buffer | null = null;
-    if (input.templateId) {
-      const filled = fillTemplate(await this.templates.forOffer(input.templateId, contractType), {
-        employee_name: app.candidate.name,
-        job_title: position.title,
-        job_title_ar: position.titleAr ?? position.title,
-        branch: branch.name,
-        employer_name: entity.name,
-        tax_number: entity.taxNumber ?? '',
-        start_date: input.startDate.slice(0, 10),
-        end_date: input.endDate?.slice(0, 10) ?? '',
-        contract_type: contractType === 'FIXED_TERM' ? 'Fixed term' : 'Open-ended',
-        basic_salary: basic.toFixed(3),
-        allowances: allowances.map((a) => `${a.name}: ${a.amount.toFixed(3)} JOD`).join('; '),
-        total_salary: monthly.toFixed(3),
-        probation_months: String(input.probationMonths ?? 3),
-        weekly_hours: String(input.weeklyHours ?? 48),
-        offer_number: number,
-        today: ammanToday().toISOString().slice(0, 10),
-      });
-      pdf = await this.pdf.convert(filled).catch((e) => {
-        this.log.error(`contract conversion failed: ${e.message}`);
-        throw new ServiceUnavailableException('The contract could not be turned into a PDF. Try again, or ask for the server to be checked.');
-      });
-    }
+    const template = input.templateId ? await this.templates.forOffer(input.templateId, contractType) : null;
+    const pdf = template && (await this.contractPdf(template, {
+      number,
+      madeOn: new Date(),
+      candidateName: app.candidate.name,
+      position,
+      branch: branch.name,
+      employer: entity,
+      contractType,
+      startDate: input.startDate.slice(0, 10),
+      endDate: input.endDate?.slice(0, 10),
+      salaryBasic: basic,
+      allowances,
+      probationMonths: input.probationMonths ?? 3,
+      weeklyHours: String(input.weeklyHours ?? 48),
+    }));
     const offer = await this.prisma.db.$transaction(async (tx) => {
       const o = await tx.offer.create({
         data: {
@@ -159,8 +170,9 @@ export class OnboardingService {
       await this.audit.record({ action: 'offer.created', entityType: 'Offer', entityId: o.id, policyVersion: decision.policyVersion, after: { number, status, annual: annual.toString(), variancePct } }, tx);
       return o;
     });
+    if (template) await this.templates.keep(offer.id, template);
     const file = pdf
-      ? { originalname: `${offer.number}-contract.pdf`, mimetype: 'application/pdf', buffer: pdf, size: pdf.length }
+      ? this.pdfFile(offer.number, pdf)
       : { originalname: `${offer.number}-contract.html`, mimetype: 'text/html', buffer: Buffer.from(`${text!.en}\n${text!.ar}`), size: 0 };
     const doc = await this.docs.upload(file, user, { subjectType: 'Offer', subjectId: offer.id }, { extract: false });
     await this.prisma.db.offer.updateMany({ where: { id: offer.id }, data: { contractDocId: doc.id } });
@@ -169,6 +181,48 @@ export class OnboardingService {
     }
     await this.advance(applicationId, 'offer_created', 'OFFER_PENDING');
     return this.prisma.db.offer.findFirstOrThrow({ where: { id: offer.id } });
+  }
+
+  private contractPdf(template: Buffer, c: ContractData, personal?: PersonalDetails) {
+    const total = c.allowances.reduce((s, a) => s.plus(a.amount), c.salaryBasic);
+    const filled = fillTemplate(template, {
+      employee_name: c.candidateName,
+      job_title: c.position.title,
+      job_title_ar: c.position.titleAr ?? c.position.title,
+      branch: c.branch,
+      employer_name: c.employer.name,
+      tax_number: c.employer.taxNumber ?? '',
+      start_date: c.startDate,
+      end_date: c.endDate ?? '',
+      contract_type: c.contractType === 'FIXED_TERM' ? 'Fixed term' : 'Open-ended',
+      basic_salary: c.salaryBasic.toFixed(3),
+      allowances: c.allowances.map((a) => `${a.name}: ${a.amount.toFixed(3)} JOD`).join('; '),
+      total_salary: total.toFixed(3),
+      probation_months: String(c.probationMonths),
+      weekly_hours: c.weeklyHours,
+      offer_number: c.number,
+      today: ammanToday(c.madeOn).toISOString().slice(0, 10),
+      national_id: personal?.nationalId ?? BLANK,
+      date_of_birth: personal?.dateOfBirth.slice(0, 10) ?? BLANK,
+      address: personal?.address ?? BLANK,
+      iban: personal?.iban ?? BLANK,
+    });
+    return this.pdf.convert(filled).catch((e) => {
+      this.log.error(`contract conversion failed: ${e.message}`);
+      throw new ServiceUnavailableException('The contract could not be turned into a PDF. Try again, or ask for the server to be checked.');
+    });
+  }
+
+  private pdfFile(number: string, pdf: Buffer) {
+    return { originalname: `${number}-contract.pdf`, mimetype: 'application/pdf', buffer: pdf, size: pdf.length };
+  }
+
+  // The offer's template when its wording needs the candidate's own details, otherwise null.
+  private async personalTemplate(o: { id: string; templateId: string | null }) {
+    const template = o.templateId ? await this.templates.kept(o.id) : null;
+    if (!template) return null;
+    const markers = checkTemplate(template);
+    return PERSONAL.some((m) => markers.has(m)) ? { template, needsIban: markers.has('iban') } : null;
   }
 
   @OnEvent(APPROVAL_DECIDED)
@@ -260,7 +314,8 @@ export class OnboardingService {
     return this.withToken(token, async (app) => {
       const o = await this.prisma.db.offer.findFirst({ where: { applicationId: app.id, status: { in: ['SENT', 'ACCEPTED', 'DECLINED'] } } });
       if (!o) throw new NotFoundException('No offer available');
-      return { number: o.number, status: o.status, startDate: o.startDate, salaryBasic: o.salaryBasic.toString(), allowances: o.allowances, contractText: o.contractText, hasPdf: !!o.templateId, signedAt: o.candidateSignedAt };
+      const needs = await this.personalTemplate(o);
+      return { needsDetails: !!needs, needsIban: !!needs?.needsIban, detailsGiven: !!(app.intake as any)?.personalEncrypted, number: o.number, status: o.status, startDate: o.startDate, salaryBasic: o.salaryBasic.toString(), allowances: o.allowances, contractText: o.contractText, hasPdf: !!o.templateId, signedAt: o.candidateSignedAt };
     });
   }
 
@@ -269,11 +324,12 @@ export class OnboardingService {
     return this.withToken(token, async (app) => {
       const o = await this.prisma.db.offer.findFirst({ where: { applicationId: app.id } });
       if (!o || o.status !== 'SENT') throw new ConflictException('There is no offer waiting for your signature');
+      if (!(app.intake as any)?.personalEncrypted && (await this.personalTemplate(o))) throw new ConflictException('Add your personal details first, so they appear in the contract you sign');
       const position = await this.prisma.db.jobPosition.findFirstOrThrow({ where: { id: o.positionId } });
       const now = new Date();
       await this.prisma.db.$transaction(async (tx) => {
-        const res = await tx.offer.updateMany({ where: { id: o.id, status: 'SENT' }, data: { status: 'ACCEPTED', candidateSignedAt: now, candidateSignature: JSON.stringify({ name: input.signatureName, at: now.toISOString(), fingerprint: createHash('sha256').update(fingerprint).digest('hex') }) } });
-        if (res.count !== 1) throw new ConflictException('The offer was already answered');
+        const res = await tx.offer.updateMany({ where: { id: o.id, status: 'SENT', contractDocId: o.contractDocId }, data: { status: 'ACCEPTED', candidateSignedAt: now, candidateSignature: JSON.stringify({ name: input.signatureName, at: now.toISOString(), fingerprint: createHash('sha256').update(fingerprint).digest('hex') }) } });
+        if (res.count !== 1) throw new ConflictException('The offer changed or was already answered. Reload the page.');
         for (const type of position.requiredDocuments as string[]) {
           const have = await tx.applicationDocument.findFirst({ where: { applicationId: app.id, type } });
           if (!have) await tx.applicationDocument.create({ data: { tenantId: '', applicationId: app.id, type } });
@@ -302,21 +358,60 @@ export class OnboardingService {
       const row = await this.prisma.db.applicationDocument.findFirst({ where: { applicationId: app.id, type } });
       if (!row) throw new BadRequestException(`'${type}' is not a required document`);
       if (row.status === 'VERIFIED') throw new ConflictException('This document was already verified');
-      const doc = await this.docs.upload(file, { id: 'candidate', tenantId: currentTenantId(), email: '', isSystem: false, roles: [], delegations: [] }, { subjectType: 'Application', subjectId: app.id }, { extract: false });
+      const doc = await this.docs.upload(file, this.candidateActor(), { subjectType: 'Application', subjectId: app.id }, { extract: false });
       await this.prisma.db.applicationDocument.updateMany({ where: { id: row.id }, data: { status: 'RECEIVED', evidenceDocumentId: doc.id, note: null } });
       await this.audit.record({ action: 'application_document.received', entityType: 'ApplicationDocument', entityId: row.id, after: { type } });
       return { type, status: 'RECEIVED' };
     });
   }
 
-  // Personal details are entered once by the candidate and kept encrypted until the employee file is created.
-  savePersonalDetails(token: string, details: { nationalId: string; dateOfBirth: string; address: string; iban?: string }) {
+  private candidateActor(): RequestUser {
+    return { id: 'candidate', tenantId: currentTenantId(), email: '', isSystem: false, roles: [], delegations: [] };
+  }
+
+  // Kept encrypted until the employee file is created. When the contract prints them they are collected before signing
+  // and may be corrected until then; otherwise they are entered once, after signing.
+  savePersonalDetails(token: string, details: PersonalDetails) {
     return this.withToken(token, async (app) => {
       const intake = (app.intake as Record<string, unknown>) ?? {};
-      if (intake.personalEncrypted) throw new ConflictException('Personal details were already provided');
-      if (app.status !== 'ONBOARDING') throw new ConflictException('Personal details are collected after the offer is accepted');
-      await this.prisma.db.application.updateMany({ where: { id: app.id }, data: { intake: { ...intake, personalEncrypted: this.crypto.encrypt(details) } as any } });
-      await this.audit.record({ action: 'application.personal_details_received', entityType: 'Application', entityId: app.id });
+      const offer = await this.prisma.db.offer.findFirst({ where: { applicationId: app.id } });
+      const needs = offer?.status === 'SENT' ? await this.personalTemplate(offer) : null;
+      let contractDocId: string | null = null;
+      if (offer && needs) {
+        if (needs.needsIban && !details.iban) throw new BadRequestException('IBAN is required: it is printed in your contract');
+        const [position, branch, entity] = await Promise.all([
+          this.prisma.db.jobPosition.findFirstOrThrow({ where: { id: offer.positionId } }),
+          this.prisma.db.branch.findFirstOrThrow({ where: { id: offer.branchId } }),
+          this.prisma.db.legalEntity.findFirstOrThrow({ where: { id: app.vacancy.legalEntityId } }),
+        ]);
+        const pdf = await this.contractPdf(needs.template, {
+          number: offer.number,
+          madeOn: offer.createdAt,
+          candidateName: app.candidate.name,
+          position,
+          branch: branch.name,
+          employer: entity,
+          contractType: offer.contractType,
+          startDate: offer.startDate.toISOString().slice(0, 10),
+          endDate: offer.endDate?.toISOString().slice(0, 10),
+          salaryBasic: offer.salaryBasic,
+          allowances: offer.allowances as { name: string; amount: number }[],
+          probationMonths: offer.probationMonths,
+          weeklyHours: String(Number(offer.weeklyHours)),
+        }, details);
+        contractDocId = (await this.docs.upload(this.pdfFile(offer.number, pdf), this.candidateActor(), { subjectType: 'Offer', subjectId: offer.id }, { extract: false })).id;
+      } else {
+        if (intake.personalEncrypted) throw new ConflictException('Personal details were already provided');
+        if (app.status !== 'ONBOARDING') throw new ConflictException('Personal details are collected after the offer is accepted');
+      }
+      await this.prisma.db.$transaction(async (tx) => {
+        if (contractDocId) {
+          const res = await tx.offer.updateMany({ where: { id: offer!.id, status: 'SENT' }, data: { contractDocId } });
+          if (res.count !== 1) throw new ConflictException('The offer changed or was already answered. Reload the page.');
+        }
+        await tx.application.updateMany({ where: { id: app.id }, data: { intake: { ...intake, personalEncrypted: this.crypto.encrypt(details) } as any } });
+        await this.audit.record({ action: 'application.personal_details_received', entityType: 'Application', entityId: app.id }, tx);
+      });
       return { received: true };
     });
   }

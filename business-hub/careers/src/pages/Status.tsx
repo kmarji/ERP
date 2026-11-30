@@ -11,6 +11,7 @@ interface View {
   interview: { status: string; path: string; expiresAt: string; scheduledFor?: string } | null;
   offer: { status: string; startDate: string } | null;
   documents: { type: string; status: string; note: string | null }[];
+  detailsGiven: boolean;
   rejection: { reason: string | null; reasonAr: string | null; appealOpen: boolean; appealableUntil: string | null } | null;
   rights: { withdraw: boolean; erase: boolean; humanInterview: boolean };
 }
@@ -73,7 +74,7 @@ export default function Status() {
 
       {d.offer && <Offer token={token} offer={d.offer} run={run} />}
       {d.documents.length > 0 && <Documents token={token} docs={d.documents} run={run} />}
-      {d.status === 'ONBOARDING' && <Personal token={token} run={run} />}
+      {d.status === 'ONBOARDING' && !d.detailsGiven && <Personal token={token} run={run} />}
 
       {d.rejection && (
         <Card title={t('Decision', 'القرار')}>
@@ -137,12 +138,16 @@ function Missing({ token, missing, run }: { token: string; missing: string[]; ru
 
 function Offer({ token, offer, run }: { token: string; offer: { status: string; startDate: string }; run: Run }) {
   const { t, lang } = useLang();
-  const contract = useAsync(() => api<{ contractText: { en: string; ar: string } | null; hasPdf: boolean; salaryBasic: string; number: string }>(`/apply/status/${token}/offer`), [token, offer.status]);
+  const contract = useAsync(() => api<{ contractText: { en: string; ar: string } | null; hasPdf: boolean; salaryBasic: string; number: string; needsDetails: boolean; needsIban: boolean; detailsGiven: boolean }>(`/apply/status/${token}/offer`), [token, offer.status]);
   const [name, setName] = useState('');
   const [agree, setAgree] = useState(false);
   const [reason, setReason] = useState('');
   const c = contract.data;
+  const collect = offer.status === 'SENT' && !!c?.needsDetails;
+  const waiting = collect && !c?.detailsGiven;
   return (
+    <>
+    {collect && <Personal token={token} needsIban={c?.needsIban} beforeSigning run={async (fn) => { await run(fn); contract.reload(); }} />}
     <Card title={t('Job offer', 'العرض الوظيفي')}>
       <Err msg={contract.error} />
       <p className="mb-2 text-sm">{t('Status', 'الحالة')}: <b>{offer.status}</b> · {t('Start date', 'تاريخ البدء')}: {String(offer.startDate).slice(0, 10)}</p>
@@ -150,12 +155,13 @@ function Offer({ token, offer, run }: { token: string; offer: { status: string; 
         // Contract HTML is rendered in a fully sandboxed frame: no scripts, no navigation.
         <iframe title={t('Contract', 'العقد')} sandbox="" srcDoc={lang === 'ar' ? c.contractText.ar : c.contractText.en} className="mb-3 h-80 w-full rounded border border-slate-200 bg-white" />
       )}
-      {c?.hasPdf && <a href={`${BASE}/apply/status/${token}/offer/contract`} target="_blank" rel="noopener noreferrer" className="mb-3 flex min-h-11 items-center justify-center rounded-lg border border-brand-600 px-3 py-2 font-medium text-brand-700">{t('Open your contract (PDF)', 'افتح العقد (PDF)')}</a>}
+      {waiting && <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{t('Save your personal details above first. They are added to your contract, and then you can sign it.', 'احفظ بياناتك الشخصية أعلاه أولاً. ستضاف إلى عقدك ثم يمكنك توقيعه.')}</p>}
+      {c?.hasPdf && !waiting && <a href={`${BASE}/apply/status/${token}/offer/contract`} target="_blank" rel="noopener noreferrer" className="mb-3 flex min-h-11 items-center justify-center rounded-lg border border-brand-600 px-3 py-2 font-medium text-brand-700">{t('Open your contract (PDF)', 'افتح العقد (PDF)')}</a>}
       {offer.status === 'SENT' && (
         <>
           <Field label={t('Type your full name as your signature', 'اكتب اسمك الكامل كتوقيع')}><input className={inputCls} minLength={2} maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></Field>
           <label className="mb-3 flex min-h-11 items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={agree} onChange={(e) => setAgree(e.target.checked)} />{t('I have read the contract and accept this offer.', 'قرأت العقد وأقبل هذا العرض.')}</label>
-          <Btn disabled={!agree || name.trim().length < 2} onClick={() => run(() => api(`/apply/status/${token}/offer/accept`, { body: { signatureName: name.trim(), agree: true } }))}>{t('Accept and sign', 'قبول وتوقيع')}</Btn>
+          <Btn disabled={!c || waiting || !agree || name.trim().length < 2} onClick={() => run(() => api(`/apply/status/${token}/offer/accept`, { body: { signatureName: name.trim(), agree: true } }))}>{t('Accept and sign', 'قبول وتوقيع')}</Btn>
           <div className="mt-4 border-t border-slate-100 pt-3">
             <Field label={t('Or decline (tell us why)', 'أو الرفض (اذكر السبب)')}><input className={inputCls} minLength={2} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
             <Btn variant="ghost" disabled={reason.trim().length < 2} onClick={() => run(() => api(`/apply/status/${token}/offer/decline`, { body: { reason: reason.trim() } }))}>{t('Decline offer', 'رفض العرض')}</Btn>
@@ -163,6 +169,7 @@ function Offer({ token, offer, run }: { token: string; offer: { status: string; 
         </>
       )}
     </Card>
+    </>
   );
 }
 
@@ -194,19 +201,19 @@ function Documents({ token, docs, run }: { token: string; docs: { type: string; 
   );
 }
 
-function Personal({ token, run }: { token: string; run: Run }) {
+function Personal({ token, run, needsIban, beforeSigning }: { token: string; run: Run; needsIban?: boolean; beforeSigning?: boolean }) {
   const { t } = useLang();
   const [f, setF] = useState({ nationalId: '', dateOfBirth: '', address: '', iban: '' });
   const [sent, setSent] = useState(false);
   const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
   return (
-    <Card title={t('Personal details (once)', 'البيانات الشخصية (مرة واحدة)')}>
-      <p className="mb-3 text-sm text-slate-600">{t('These are stored encrypted and entered only once; HR uses them to create your employee file, so you will not be asked again.', 'تُحفظ هذه البيانات مشفّرة وتُدخل مرة واحدة فقط، وتستخدمها الموارد البشرية لإنشاء ملفك الوظيفي فلن نطلبها منك مجدداً.')}</p>
+    <Card title={t('Personal details', 'البيانات الشخصية')}>
+      <p className="mb-3 text-sm text-slate-600">{beforeSigning ? t('These appear in your contract and are used for your employee file. Check them carefully: you can correct them until you sign.', 'تظهر هذه البيانات في عقدك وتستخدم لملفك الوظيفي. راجعها بدقة: يمكنك تصحيحها حتى التوقيع.') : t('These are stored encrypted and entered only once; HR uses them to create your employee file, so you will not be asked again.', 'تُحفظ هذه البيانات مشفّرة وتُدخل مرة واحدة فقط، وتستخدمها الموارد البشرية لإنشاء ملفك الوظيفي فلن نطلبها منك مجدداً.')}</p>
       <form onSubmit={(e) => { e.preventDefault(); run(async () => { await api(`/apply/status/${token}/personal-details`, { body: { nationalId: f.nationalId, dateOfBirth: f.dateOfBirth, address: f.address, ...(f.iban ? { iban: f.iban } : {}) } }); setSent(true); }); }}>
         <Field label={t('National ID number', 'الرقم الوطني')}><input required minLength={5} maxLength={30} autoComplete="off" className={inputCls} value={f.nationalId} onChange={(e) => set('nationalId', e.target.value)} /></Field>
         <Field label={t('Date of birth', 'تاريخ الميلاد')}><input required type="date" className={inputCls} value={f.dateOfBirth} onChange={(e) => set('dateOfBirth', e.target.value)} /></Field>
         <Field label={t('Home address', 'عنوان السكن')}><input required minLength={5} maxLength={300} className={inputCls} value={f.address} onChange={(e) => set('address', e.target.value)} /></Field>
-        <Field label={t('IBAN for salary (optional)', 'رقم الحساب IBAN للراتب (اختياري)')}><input pattern="[A-Za-z0-9 ]{10,40}" className={inputCls} value={f.iban} onChange={(e) => set('iban', e.target.value)} /></Field>
+        <Field label={needsIban ? t('IBAN for salary', 'رقم الحساب IBAN للراتب') : t('IBAN for salary (optional)', 'رقم الحساب IBAN للراتب (اختياري)')}><input required={needsIban} pattern="[A-Za-z0-9 ]{10,40}" className={inputCls} value={f.iban} onChange={(e) => set('iban', e.target.value)} /></Field>
         <Btn type="submit">{sent ? t('Saved. Submit again to replace', 'تم الحفظ. أرسل مجدداً للاستبدال') : t('Save details', 'حفظ البيانات')}</Btn>
       </form>
     </Card>

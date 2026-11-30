@@ -9,6 +9,8 @@ export function formatJOD(value: number | string | null | undefined, lang: 'en' 
   }).format(Number(value));
 }
 
+export const formatMins = (m: number | null | undefined) => (m == null ? '-' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`);
+
 export const formatDate = (d: string | Date | null | undefined) =>
   d ? new Date(d).toLocaleString('en-GB', { timeZone: 'Asia/Amman', dateStyle: 'medium', timeStyle: 'short' }) : '-';
 

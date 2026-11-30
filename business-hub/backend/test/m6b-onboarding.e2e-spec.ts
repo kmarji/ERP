@@ -4,6 +4,7 @@ import { PrismaService } from '../src/common/prisma/prisma.service';
 import { runWithTenant } from '../src/common/tenancy/tenant-context';
 import { StubCandidateNotifier } from '../src/modules/recruitment/candidate-notifier';
 import { SscService } from '../src/modules/people/ssc.service';
+import { PeopleService } from '../src/modules/people/people.service';
 import { WorkflowEngineService } from '../src/modules/workflow-engine/workflow-engine.service';
 import { Http, PASSWORD, auth, createApp, makeUser, newTenant, today } from './helpers';
 
@@ -222,6 +223,26 @@ describe('M6b onboarding and people core (AT-08)', () => {
       expect(await prisma.raw.employee.count({ where: { tenantId: T.tenantId, candidateId: ctx.candidate.id } })).toBe(1);
       expect(await prisma.raw.sscAction.count({ where: { tenantId: T.tenantId, employeeId: employee.id } })).toBe(1);
       expect(await prisma.raw.employmentContract.count({ where: { employeeId: employee.id } })).toBe(1);
+    });
+
+    it('the employee file lists the signed contract and the verified candidate documents', async () => {
+      const docs = await get(`/employees/${employee.id}/documents`);
+      expect(docs.map((d: any) => d.type)).toEqual(['CONTRACT', 'BANK_DETAILS', 'NATIONAL_ID']);
+      expect(docs[0].id).toBe(offer.contractDocId);
+      for (const d of docs) await http.get(`/documents/${d.id}/download`).set(auth(hr1.token)).expect(200);
+      expect((await get(`/employees/${employee.id}/documents`, fin.token)).map((d: any) => d.type)).toEqual(['CONTRACT']); // identity and bank scans stay with HR
+      await http.get(`/employees/${employee.id}/documents`).set(auth(mgr.token)).expect(403);
+    });
+
+    it('a hire with a future start date becomes active on that date', async () => {
+      const people = app.get(PeopleService, { strict: false });
+      const status = async () => (await prisma.raw.employee.findFirstOrThrow({ where: { id: employee.id } })).status;
+      await prisma.raw.employee.update({ where: { id: employee.id }, data: { status: 'ONBOARDING', hireDate: new Date(Date.now() + 3 * 86_400_000) } });
+      await inTenant(() => people.activateStarters());
+      expect(await status()).toBe('ONBOARDING');
+      await prisma.raw.employee.update({ where: { id: employee.id }, data: { hireDate: new Date(today()) } });
+      expect(await inTenant(() => people.activateStarters())).toBe(1);
+      expect(await status()).toBe('ACTIVE');
     });
 
     it('the new hire gets a one-time invite that sets their first password, once', async () => {

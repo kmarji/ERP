@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Badge, Button, Card, Empty, ErrorBox, Field, Input, PageHeader, Select, StatusBadge, Table } from '../components/ui';
 import { api } from '../lib/api';
-import { addDays, formatDate, localToIso, weekStartOf } from '../lib/format';
+import { addDays, formatDate, formatMins, localToIso, weekStartOf } from '../lib/format';
 import { useI18n } from '../lib/i18n';
 import { nameOf, useList } from '../lib/lookups';
 import { useScheduleSettings } from './ScheduleBoard';
@@ -27,7 +27,7 @@ export default function TimeAttendance() {
   const manual = useMutation({ mutationFn: () => api('/time-entries/manual', { body: { ...m, clockIn: localToIso(m.clockIn), clockOut: localToIso(m.clockOut), note: m.note || undefined } }), onSuccess: refresh });
   return (
     <div className="space-y-4">
-      <PageHeader title={t('Time & attendance')} subtitle="Review punches, fix missing ones, then approve the period before payroll." />
+      <PageHeader title={t('Time & attendance')} subtitle="Review punches, fix missing ones, then approve the period before payroll. Late is counted after the grace period in the payroll rules." />
       <ErrorBox error={list.error ?? approve.error ?? flag.error ?? period.error ?? manual.error} />
       <Card>
         <div className="mb-3 flex flex-wrap items-end gap-3">
@@ -46,9 +46,9 @@ export default function TimeAttendance() {
                 <td className="px-3 py-2 font-medium">{nameOf(emps.data, e.employeeId)}</td>
                 <td className="px-3 py-2 text-xs">{formatDate(e.clockIn)}</td>
                 <td className="px-3 py-2 text-xs">{formatDate(e.clockOut)}</td>
-                <td className="px-3 py-2">{e.workedMinutes ?? '-'}</td>
-                <td className="px-3 py-2">{e.overtimeMinutes ?? '-'}</td>
-                <td className="px-3 py-2">{e.lateMinutes || '-'}</td>
+                <td className="px-3 py-2">{formatMins(e.workedMinutes)}</td>
+                <td className="px-3 py-2">{formatMins(e.overtimeMinutes)}</td>
+                <td className="px-3 py-2">{e.lateMinutes ? formatMins(e.lateMinutes) : '-'}</td>
                 <td className="space-x-1 px-3 py-2">{(e.flags ?? []).map((x: any) => <Badge key={x.code} tone="bg-amber-100 text-amber-800">{x.code}</Badge>)}</td>
                 <td className="px-3 py-2"><StatusBadge status={e.status} /></td>
                 <td className="px-3 py-2 text-end">{e.status !== 'APPROVED' && <Button variant="ghost" onClick={() => approve.mutate(e.id)}>Approve</Button>}</td>

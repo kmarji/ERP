@@ -176,6 +176,7 @@ class PeopleController {
     return this.people.get(id, u);
   }
 
+  @Roles('HR', 'OWNER', 'FINANCE') @Get('employees/:id/documents') documents(@Param('id') id: string, @CurrentUser() u: RequestUser) { return this.people.documents(id, u); }
   @Roles(...HR) @Post('employees') createEmployee(@Body() dto: NewEmployeeDto, @CurrentUser() u: RequestUser) { return this.accounts.create(u, dto); }
   @Roles(...HR) @Get('employees/:id/access') access(@Param('id') id: string, @CurrentUser() u: RequestUser) { return this.accounts.access(id, u); }
   @Roles(...HR) @Post('employees/:id/login') createLogin(@Param('id') id: string, @Body() dto: LoginDto, @CurrentUser() u: RequestUser) { return this.accounts.createLogin(id, u, dto); }

@@ -4,7 +4,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { currentTenantId, RequestUser } from '../../common/tenancy/tenant-context';
 import { AuditService } from '../audit/audit.service';
 import { StorageAdapter } from '../documents/documents.adapters';
-import { checkTemplate } from './contract-template';
+import { requireMarkers } from './contract-template';
 
 export type Upload = { originalname: string; buffer: Buffer };
 const view = <T extends { storageKey: string }>({ storageKey: _k, ...t }: T) => t;
@@ -28,7 +28,7 @@ export class ContractTemplatesService {
     // The upload library reads names as latin1; Arabic names need converting back.
     const filename = Buffer.from(file.originalname, 'latin1').toString('utf8');
     if (!/\.docx$/i.test(filename)) throw new BadRequestException('The template must be a Word (.docx) file');
-    checkTemplate(file.buffer);
+    requireMarkers(file.buffer);
     const storageKey = `${currentTenantId()}/contract-templates/${randomUUID()}`;
     await this.storage.put(storageKey, file.buffer);
     return { filename, storageKey };
@@ -65,6 +65,21 @@ export class ContractTemplatesService {
     const t = await this.find(id);
     if (!t.active) throw new BadRequestException('That contract template is not active');
     if (t.contractType && t.contractType !== contractType) throw new BadRequestException('That contract template is for a different contract type');
-    return this.storage.get(t.storageKey);
+    const data = await this.storage.get(t.storageKey);
+    requireMarkers(data); // templates uploaded before this rule
+    return data;
+  }
+
+  // Each offer keeps the wording it was made from, so it can be completed later even if the template changes.
+  keep(offerId: string, data: Buffer) {
+    return this.storage.put(`${currentTenantId()}/offer-templates/${offerId}`, data);
+  }
+
+  // null for offers made before copies were kept.
+  kept(offerId: string) {
+    return this.storage.get(`${currentTenantId()}/offer-templates/${offerId}`).catch((e) => {
+      if (e.code === 'ENOENT') return null;
+      throw e;
+    });
   }
 }

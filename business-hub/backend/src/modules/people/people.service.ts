@@ -1,12 +1,14 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
 import { money } from '../../common/money';
 import { FieldCrypto } from '../../common/crypto/field-crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { assertBranchAccess } from '../../common/tenancy/branch-scope';
-import { actorHasRole, currentTenantId, RequestUser } from '../../common/tenancy/tenant-context';
+import { actorHasRole, currentTenantId, RequestUser, runWithTenant } from '../../common/tenancy/tenant-context';
 import { ammanToday, dateOnly } from '../../common/time';
 import { AuditService } from '../audit/audit.service';
 import { permitStatus } from './work-permit';
+import { canReadDocument } from '../documents/document-access';
 import { StorageAdapter } from '../documents/documents.adapters';
 import { addMonths, employmentPeriod } from './profile';
 import { Profile, PROFILE, profileData } from './profile-fields';
@@ -30,6 +32,43 @@ export class PeopleService {
     private readonly permits: WorkPermitService,
     private readonly storage: StorageAdapter,
   ) {}
+
+  // A hire completed before the start date waits in ONBOARDING until that day.
+  async activateStarters() {
+    const due = await this.prisma.db.employee.findMany({ where: { status: 'ONBOARDING', hireDate: { lte: ammanToday() } }, select: { id: true } });
+    let activated = 0;
+    for (const { id } of due) {
+      await this.prisma.db.$transaction(async (tx) => {
+        const res = await tx.employee.updateMany({ where: { id, status: 'ONBOARDING' }, data: { status: 'ACTIVE' } });
+        if (!res.count) return;
+        await this.audit.record({ action: 'employee.activated', entityType: 'Employee', entityId: id }, tx);
+        activated++;
+      });
+    }
+    return activated;
+  }
+
+  // Hourly, so a server that was down at midnight catches up.
+  @Cron('5 * * * *')
+  async activationSweep() {
+    const tenants = await this.prisma.raw.tenant.findMany({ where: { active: true }, select: { id: true } });
+    for (const t of tenants) await runWithTenant(t.id, () => this.activateStarters()).catch((e) => new Logger('Activation').error(`Sweep failed for ${t.id}: ${e.message}`));
+  }
+
+  // The employee file: signed contracts and the documents verified at hiring, each only if the viewer may open it.
+  async documents(id: string, u: RequestUser) {
+    const e = await this.assertCanSee(id, u);
+    const contracts = await this.prisma.db.employmentContract.findMany({ where: { employeeId: id, documentId: { not: null } }, orderBy: { version: 'desc' } });
+    const hired = e.candidateId ? await this.prisma.db.application.findMany({ where: { candidateId: e.candidateId, status: 'HIRED' }, select: { id: true } }) : [];
+    const verified = await this.prisma.db.applicationDocument.findMany({ where: { applicationId: { in: hired.map((a) => a.id) }, status: 'VERIFIED', evidenceDocumentId: { not: null } }, orderBy: { type: 'asc' } });
+    const wanted = [...contracts.map((c) => ({ id: c.documentId!, type: 'CONTRACT' })), ...verified.map((d) => ({ id: d.evidenceDocumentId!, type: d.type }))];
+    const out: { id: string; type: string; filename: string; createdAt: Date }[] = [];
+    for (const w of wanted) {
+      const doc = await this.prisma.db.evidenceDocument.findFirst({ where: { id: w.id } });
+      if (doc && !out.some((x) => x.id === doc.id) && (await canReadDocument(this.prisma, u, doc))) out.push({ ...w, filename: doc.filename, createdAt: doc.createdAt });
+    }
+    return out;
+  }
 
   // What a viewer gets for one employee: the badge for everyone, the permit number only for company-wide roles.
   private view(e: any, u: RequestUser) {

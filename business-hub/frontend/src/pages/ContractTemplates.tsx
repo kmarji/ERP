@@ -12,6 +12,7 @@ const MARKERS: [string, string][] = [
   ['start_date', 'Start date'], ['end_date', 'End date (fixed term)'], ['contract_type', 'Open-ended / Fixed term'], ['basic_salary', 'Basic salary'],
   ['allowances', 'Allowances list'], ['total_salary', 'Basic plus allowances'], ['probation_months', 'Probation months'], ['weekly_hours', 'Weekly hours'],
   ['offer_number', 'Offer number'], ['today', 'Date the offer was made'],
+  ['national_id', 'National ID (typed by the candidate before signing)'], ['date_of_birth', 'Birth date (from the candidate)'], ['address', 'Home address (from the candidate)'], ['iban', 'IBAN (from the candidate)'],
 ];
 
 export default function ContractTemplates() {
