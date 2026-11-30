@@ -177,6 +177,10 @@ class UsersController {
     if (!actorHasRole(actor, dto.roleKey, { branchId: dto.branchId }) && rank(dto.roleKey) > myRank) {
       throw new BadRequestException('Cannot delegate authority above your own role');
     }
+    // Nor reach further than you do. A delegation records no legal-entity limit, so a limited role cannot give one.
+    if (!actor.roles.some((r) => r.legalEntityId === null && (r.branchId === null || r.branchId === dto.branchId) && rank(r.key) >= rank(dto.roleKey))) {
+      throw new BadRequestException('You can only delegate within your own branch, and not from a role limited to one legal entity');
+    }
     const row = await this.prisma.db.delegation.create({
       data: {
         tenantId: '',

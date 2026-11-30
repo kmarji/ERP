@@ -135,6 +135,20 @@ describe('M18 only authorised people open documents', () => {
     expect((await prisma.raw.taxReturn.findFirstOrThrow({ where: { id: ret.id } })).status).toBe('APPROVED');
   });
 
+  it('a delegation can never reach further than the person giving it', async () => {
+    const delegate = (by: U, roleKey: string, branchId?: string) => http.post('/delegations').set(auth(by.token)).send({ toUserId: other.id, roleKey, branchId, startsAt: '2026-01-01T00:00:00Z', endsAt: '2026-01-02T00:00:00Z' });
+    await delegate(mgr, 'BRANCH_MANAGER').expect(400); // company-wide, from a one-branch manager
+    await delegate(mgr, 'BRANCH_MANAGER', b2).expect(400); // another branch
+    await delegate(mgr, 'BRANCH_MANAGER', b1).expect(201);
+    const limited = await makeUser(http, T, 'finLimited', 'EMPLOYEE');
+    const role = await prisma.raw.role.findFirstOrThrow({ where: { tenantId: t(), key: 'FINANCE' } });
+    await prisma.raw.userRole.create({ data: { tenantId: t(), userId: limited.id, roleId: role.id, legalEntityId: T.legalEntityId } });
+    await delegate(limited, 'FINANCE').expect(400); // delegations cannot carry a legal-entity limit
+    await delegate(limited, 'FINANCE', b1).expect(400);
+    await delegate(fin, 'FINANCE').expect(201);
+    await delegate({ id: T.ownerId, token: T.token }, 'HR').expect(201);
+  });
+
   it('nobody can attach a file they may not open', async () => {
     const secret = await upload(hr);
     const type = await prisma.raw.leaveType.findFirstOrThrow({ where: { tenantId: t() } });
