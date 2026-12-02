@@ -20,9 +20,9 @@ The brief does not establish official API access for JoFotara, SSC, or the aggre
 
 ## Owner chat assistant
 
-Read-only Q&A for OWNER users over chat. Owners link a channel in Settings -> Chat assistant (one-time code, owner-only). Tools: `sales_summary`, `top_items`, `payments_breakdown`, `stock_levels`, `labour_hours` (scheduled minutes and headcount, totals only, no cost). Limits: 60 questions per owner per hour, 4 tool rounds per question, 62-day maximum date range. Only aggregates reach the model (no names, phones or IBANs).
+Read-only Q&A for OWNER users over chat. Owners link a channel in Settings -> Chat assistant (one-time code, owner-only). Tools: `sales_summary`, `top_items`, `payments_breakdown`, `stock_levels`, `labour_hours` (scheduled minutes and headcount, totals only, no cost). Limits: 60 questions per owner per hour, 4 tool rounds per question, 62-day maximum date range. Only report data reaches the model (menu item and product names included); no personal data (employee names, phones, IBANs, national IDs).
 
-**Config** (`backend/.env.example`): `CHAT_CHANNELS` is a comma list and defaults to empty (opt-in). `console` accepts unsigned messages, is for dev/tests only, and the app refuses to boot with it when `NODE_ENV=production`. `CHAT_LLM_MODE=stub|claude`; `claude` needs `CHAT_LLM_API_KEY`, optional `CHAT_LLM_MODEL` (default `claude-sonnet-5-5`).
+**Config** (`backend/.env.example`): `CHAT_CHANNELS` is a comma list and defaults to empty (opt-in). `console` accepts unsigned messages, is for dev/tests only, and the app refuses to boot with it when `NODE_ENV=production`. `CHAT_LLM_MODE=stub|claude` (falls back to `INTEGRATION_MODE`, then `stub`; an unknown mode, or `claude` without `CHAT_LLM_API_KEY`, fails at boot); `claude` needs `CHAT_LLM_API_KEY`, optional `CHAT_LLM_MODEL` (default `claude-sonnet-5-5`).
 
 **WhatsApp setup**
 1. Create a Meta Business app with the WhatsApp product and a verified business number.
@@ -30,6 +30,6 @@ Read-only Q&A for OWNER users over chat. Owners link a channel in Settings -> Ch
 3. Set `CHAT_CHANNELS=whatsapp`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_DISPLAY_NUMBER` (shown to owners in Settings), plus `CHAT_LLM_MODE=claude` and `CHAT_LLM_API_KEY`.
 4. The 24-hour window applies: the bot only replies to owner-initiated messages; there are no scheduled summaries.
 
-**Caveats:** throttles are in memory (per process, reset on restart); replies are fire-and-forget, so in-flight messages are lost on restart. Real WhatsApp delivery and the live Claude call are untested on hardware/live APIs.
+**Caveats:** throttles are in memory (per process, reset on restart); replies are fire-and-forget, so in-flight messages are lost on restart. Real WhatsApp delivery and the live Claude call are untested on hardware/live APIs. The Settings -> Chat assistant tab and the owner link flow have not been run in a browser.
 
 **Adding a channel:** implement `ChatChannel` in `chat-agent/channels`, register it in the factory in `chat-agent.module.ts`, add its name to `CHAT_CHANNELS`. Set `signed = true` only if `verify()` checks a provider signature; unsigned channels additionally get per-IP link throttling.

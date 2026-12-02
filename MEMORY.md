@@ -15,7 +15,7 @@ Source of truth for scope: `Business_Hub_Technical_Product_Brief_v3.docx.pdf`. C
 
 ## State (2026-10-30)
 - Done: M0 platform, M1 to M7 backend, all UI (frontend, pos-app, storefront, careers), Dockerfiles + compose, README, docs/ (architecture, posting matrix, RBAC, integrations).
-- Verified: tsc, lint:schema, 61 unit, 159 e2e, 4 vite builds. NOT verified: any browser run, Docker image builds, OpenRouter live API.
+- Verified (with chat agent, 2026-12-02): tsc, lint:schema, 179 unit, 268 e2e pass (+2 known pre-existing failures, see Open items), 4 vite builds. NOT verified: any browser run, Docker image builds, OpenRouter live API.
 
 - POS native app: Capacitor 7 wrapper in `business-hub/pos-app` (`android/`, `ios/`, id `jo.businesshub.pos`, landscape only). Build needs an https `VITE_API_URL`; backend `CORS_ORIGIN` must include `https://localhost,capacitor://localhost`.
 - Receipt printing: network ESC/POS (port 9100) via `capacitor-tcp-socket`; receipt drawn on a canvas and sent as a raster image (Arabic safe). Config in localStorage on the Branch screen. On demand only: no auto-print, no cash drawer.
