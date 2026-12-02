@@ -11,6 +11,7 @@ import { AuditInterceptor } from './modules/audit/audit.interceptor';
 import { AuditModule } from './modules/audit/audit.module';
 import { JwtAuthGuard, RolesGuard } from './modules/auth/auth.guards';
 import { AuthModule } from './modules/auth/auth.module';
+import { ChatAgentModule } from './modules/chat-agent/chat-agent.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { DocumentsModule } from './modules/documents/documents.module';
@@ -82,6 +83,7 @@ import { WorkflowEngineModule } from './modules/workflow-engine/workflow-engine.
     OffboardingModule,
     DisciplineModule,
     OperationsModule,
+    ChatAgentModule,
   ],
   providers: [
     // Guard order: throttle, authenticate (JWT), then role check.
