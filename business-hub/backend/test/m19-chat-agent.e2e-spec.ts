@@ -7,11 +7,11 @@ import { LlmChatAdapter } from '../src/modules/chat-agent/llm-chat.adapter';
 import { Http, auth, createApp, makeUser, newTenant } from './helpers';
 import { PosWorld, posHelpers, setupPos } from './pos-fixtures';
 
-const UNLINKED = 'This number is not linked. Open Settings → Chat assistant in Business Hub.';
-const LINKED = 'Linked. Ask me about sales, top items, stock or hours.';
-const LINK_FAILED = 'That code did not work. Create a new code in Business Hub and try again.';
-const RATE_LIMITED = 'You have reached the hourly limit of questions. Please try again later.';
-const SORRY = 'Sorry, I could not get that report right now.';
+const UNLINKED = "This number isn't linked yet. In ALFRED, open Settings → Ask Alfred to connect it.";
+const LINKED = "Linked. I'm Alfred. Ask me about sales, top items, stock or hours.";
+const LINK_FAILED = "That code didn't work. Create a new one in ALFRED and try again.";
+const RATE_LIMITED = "You've reached the hourly limit for questions. Please try again a little later.";
+const SORRY = "Sorry, I couldn't get that report just now. Please try again shortly.";
 
 describe('M19 owner chat agent', () => {
   let app: INestApplication;

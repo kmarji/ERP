@@ -115,6 +115,9 @@ describe('ChatAgentService outcomes and language', () => {
 
     // every fixed reply has natural Arabic text
     for (const r of Object.values(REPLIES)) expect(r.ar).toMatch(/[\u0600-\u06FF]/);
+    // Alfred's voice: calm, no exclamation marks, no old product name
+    for (const r of Object.values(REPLIES)) for (const t of [r.en, r.ar]) { expect(t).not.toMatch(/Business Hub|!|!/); expect(t.length).toBeGreaterThan(10); }
+    expect(REPLIES.linked.en).toContain("I'm Alfred");
   });
 });
 

@@ -9,11 +9,11 @@ type Link = { id: string; channel: string; senderMasked: string; createdAt: stri
 type Channels = { channels: string[]; contact: Record<string, string | undefined> };
 
 const STEPS = [
-  'Open WhatsApp and start a chat with the Business Hub number shown here.',
+  'Open WhatsApp and start a chat with the ALFRED number shown here.',
   'Tap "Link a chat" and copy the code.',
   'Send "LINK <code>" to that number. You will get "Linked" back.',
   'Now ask in your own words, for example "show me yesterday\'s sales", "top 5 items this week", "what is low in stock", "scheduled hours this week".',
-  'Answers come from your own data in Business Hub, read-only: the assistant cannot change anything.',
+  'Answers come from your own data in ALFRED, read-only: the assistant cannot change anything.',
 ];
 const GOOD_TO_KNOW = [
   'Only owners can link a chat.',
