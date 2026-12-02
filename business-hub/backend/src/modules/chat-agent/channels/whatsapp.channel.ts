@@ -2,6 +2,14 @@ import { createHmac, timingSafeEqual } from 'crypto';
 import { ConfigService } from '@nestjs/config';
 import { ChatChannel, InboundMessage, RawRequest } from './chat-channel';
 
+const arr = (x: unknown): any[] => (Array.isArray(x) ? x : []);
+const str = (x: unknown): x is string => typeof x === 'string' && x.length > 0;
+const safeEqual = (a: string, b: string): boolean => {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+};
+
 export class WhatsAppChannel implements ChatChannel {
   readonly name = 'whatsapp';
 
@@ -11,17 +19,15 @@ export class WhatsAppChannel implements ChatChannel {
     const secret = this.config.get<string>('WHATSAPP_APP_SECRET');
     const header = req.headers['x-hub-signature-256'];
     if (!secret || !header) return false;
-    const expected = Buffer.from('sha256=' + createHmac('sha256', secret).update(req.rawBody).digest('hex'));
-    const got = Buffer.from(header);
-    return got.length === expected.length && timingSafeEqual(got, expected);
+    return safeEqual(header, 'sha256=' + createHmac('sha256', secret).update(req.rawBody).digest('hex'));
   }
 
   parse(req: RawRequest): InboundMessage[] {
     const out: InboundMessage[] = [];
-    for (const entry of req.body?.entry ?? []) {
-      for (const change of entry?.changes ?? []) {
-        for (const m of change?.value?.messages ?? []) {
-          if (m?.type === 'text' && m.text?.body != null) {
+    for (const entry of arr(req.body?.entry)) {
+      for (const change of arr(entry?.changes)) {
+        for (const m of arr(change?.value?.messages)) {
+          if (m?.type === 'text' && str(m.from) && str(m.id) && str(m.text?.body)) {
             out.push({ channel: this.name, senderId: m.from, messageId: m.id, text: m.text.body });
           }
         }
@@ -33,7 +39,8 @@ export class WhatsAppChannel implements ChatChannel {
   /** GET webhook verification: returns the challenge to echo, or null. */
   handshake(query: Record<string, string | undefined>): string | null {
     const token = this.config.get<string>('WHATSAPP_VERIFY_TOKEN');
-    return token && query['hub.mode'] === 'subscribe' && query['hub.verify_token'] === token
+    const given = query['hub.verify_token'];
+    return token && given && query['hub.mode'] === 'subscribe' && safeEqual(given, token)
       ? (query['hub.challenge'] ?? null)
       : null;
   }

@@ -43,6 +43,25 @@ describe('WhatsAppChannel', () => {
     expect(make().handshake(q('no'))).toBeNull();
   });
 
+  it('handshake rejects wrong mode, unset token, and odd lengths', () => {
+    const q = { 'hub.mode': 'unsubscribe', 'hub.verify_token': 'vt', 'hub.challenge': 'c' };
+    expect(make().handshake(q)).toBeNull();
+    expect(make().handshake({ ...q, 'hub.mode': 'subscribe', 'hub.verify_token': 'v' })).toBeNull();
+    expect(make({ ...env, WHATSAPP_VERIFY_TOKEN: '' }).handshake({ ...q, 'hub.mode': 'subscribe', 'hub.verify_token': '' })).toBeNull();
+  });
+
+  it('parse tolerates odd webhook shapes', () => {
+    const p = (body: any) => make().parse({ headers: {}, rawBody: Buffer.alloc(0), query: {}, body });
+    expect(p({ entry: {} })).toEqual([]);
+    expect(p({ entry: 'x' })).toEqual([]);
+    expect(p({ entry: [{ changes: 5 }] })).toEqual([]);
+    expect(p({ entry: [{ changes: [{ value: { messages: 'x' } }] }] })).toEqual([]);
+    expect(p(undefined)).toEqual([]);
+    expect(p(payload({ from: 1, id: 'w', type: 'text', text: { body: 'hi' } }))).toEqual([]);
+    expect(p(payload({ from: '1', id: '', type: 'text', text: { body: 'hi' } }))).toEqual([]);
+    expect(p(payload({ from: '1', id: 'w', type: 'text', text: { body: 5 } }))).toEqual([]);
+  });
+
   it('sends via the Graph API and throws on non-2xx', async () => {
     const f = jest.fn().mockResolvedValue({ ok: true, status: 200 });
     (global as any).fetch = f;
