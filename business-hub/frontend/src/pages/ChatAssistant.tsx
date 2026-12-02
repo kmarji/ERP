@@ -26,24 +26,30 @@ const GOOD_TO_KNOW = [
 export default function ChatAssistant() {
   const { t } = useI18n();
   const qc = useQueryClient();
-  const links = useQuery({ queryKey: ['chat-links'], queryFn: () => api<Link[]>('/chat/links') });
   const chans = useQuery({ queryKey: ['chat-channels'], queryFn: () => api<Channels>('/chat/channels') });
   const [channel, setChannel] = useState('');
   const [issued, setIssued] = useState<{ code: string; expiresAt: string } | null>(null);
   const [now, setNow] = useState(Date.now());
-  const make = useMutation({ mutationFn: () => api<{ code: string; expiresAt: string }>('/chat/link-code', { method: 'POST', body: {} }), onSuccess: setIssued });
+  const left = issued ? Math.max(0, Math.floor((new Date(issued.expiresAt).getTime() - now) / 1000)) : 0;
+  const live = !!issued && left > 0;
+  // The link happens in the chat app, so poll the list only while a code is live.
+  const links = useQuery({ queryKey: ['chat-links'], queryFn: () => api<Link[]>('/chat/links'), refetchInterval: live ? 3000 : false });
+  const make = useMutation({
+    mutationFn: () => api<{ code: string; expiresAt: string }>('/chat/link-code', { method: 'POST', body: {} }),
+    onSuccess: (d) => { setNow(Date.now()); setIssued(d); qc.invalidateQueries({ queryKey: ['chat-links'] }); },
+  });
   const unlink = useMutation({ mutationFn: (id: string) => api(`/chat/links/${id}`, { method: 'DELETE' }), onSuccess: () => qc.invalidateQueries({ queryKey: ['chat-links'] }) });
 
   // Code lives in component state only (never persisted); tick once a second while it is shown.
   useEffect(() => {
-    if (!issued) return;
+    if (!live) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, [issued]);
+  }, [live]);
+  useEffect(() => { if (issued && !live) qc.invalidateQueries({ queryKey: ['chat-links'] }); }, [issued, live, qc]);
 
   const channels = chans.data?.channels ?? [];
   const active = channel || channels[0] || '';
-  const left = issued ? Math.max(0, Math.floor((new Date(issued.expiresAt).getTime() - now) / 1000)) : 0;
   const number = chans.data?.contact?.[active];
 
   return (
@@ -76,7 +82,7 @@ export default function ChatAssistant() {
                 <div className="rounded border border-slate-200 p-3">
                   {left > 0 ? (
                     <>
-                      <p>{t('Send this exact message')}{number ? ` ${t('to')} ${number}` : ''}:</p>
+                      <p>{t('Send this exact message')}{number ? <> {t('to')} <span dir="ltr">{number}</span></> : null}:</p>
                       <p className="my-2 select-all font-mono text-lg" dir="ltr">LINK {issued.code}</p>
                       <p className="text-xs text-slate-500">{t('Expires in')} <span dir="ltr">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>. {t('The code works once.')}</p>
                     </>
