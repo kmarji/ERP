@@ -1,4 +1,5 @@
 import { ReactNode } from 'react';
+import { useI18n } from '../lib/i18n';
 
 const TIER: Record<string, string> = {
   LOW: 'bg-slate-100 text-slate-700',
@@ -89,11 +90,12 @@ export function Table({ head, children }: { head: string[]; children: ReactNode 
 }
 
 export function Tabs({ tabs, value, onChange }: { tabs: string[]; value: string; onChange: (t: string) => void }) {
+  const { t: tr } = useI18n();
   return (
     <div className="mb-4 flex gap-1 border-b border-slate-200">
       {tabs.map((t) => (
         <button key={t} onClick={() => onChange(t)} className={`px-4 py-2 text-sm ${value === t ? 'border-b-2 border-brand-600 font-medium text-brand-700' : 'text-slate-500'}`}>
-          {t}
+          {tr(t)}
         </button>
       ))}
     </div>
