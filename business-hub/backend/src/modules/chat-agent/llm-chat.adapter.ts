@@ -36,6 +36,7 @@ export class StubChatAdapter extends LlmChatAdapter {
     const r = await rangeIn(q, resolve);
     const args = name === 'stock_levels' ? { lowOnly: has(q, ['low', 'منخفض']) } : r;
     const out: any = await tool.run(args);
+    if (out?.error) return { text: lang === 'ar' ? 'مدخلات غير صالحة.' : 'Invalid arguments.' };
     const span = r.from === r.to ? r.from : `${r.from} to ${r.to}`;
     const j = (v: unknown) => JSON.stringify(v);
     return { text: name === 'sales_summary' ? `Sales ${span}: ${out.orders} orders, total ${out.total}, tax ${out.tax}, net after refunds ${out.netAfterRefunds}, average order ${out.averageOrder}.` : `${name} ${name === 'stock_levels' ? '' : span}: ${j(out)}`.replace('  ', ' ') };

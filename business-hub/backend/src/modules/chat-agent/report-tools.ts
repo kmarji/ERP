@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { d, money } from '../../common/money';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { ammanToday, dateOnly } from '../../common/time';
@@ -46,13 +46,21 @@ const jod = (v: unknown) => {
   return `${i.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${f} JOD`;
 };
 
+const MAX_SPAN_DAYS = 62;
+const INVALID = { error: 'invalid arguments' };
+
+// Throws on anything but a real from <= to range of at most 62 days; guard() turns that into the fixed INVALID result.
 function dates(a: Record<string, unknown>) {
   const from = String(a.from ?? ''), to = String(a.to ?? '');
-  if (!ISO.test(from) || !ISO.test(to)) throw new BadRequestException('from and to must be YYYY-MM-DD');
+  const f = dateOnly(from), t = dateOnly(to);
+  if (!ISO.test(from) || !ISO.test(to) || Number.isNaN(f.getTime()) || Number.isNaN(t.getTime()) || iso(f) !== from || iso(t) !== to) throw new Error('bad range');
+  if (t < f || (t.getTime() - f.getTime()) / DAY + 1 > MAX_SPAN_DAYS) throw new Error('bad range');
   // Jordan is UTC+3 all year: Amman midnight is 21:00 UTC the day before.
-  const start = new Date(dateOnly(from).getTime() - 3 * 3_600_000);
-  return { from: start, to: new Date(dateOnly(to).getTime() + DAY - 3 * 3_600_000 - 1), fromStr: from, toStr: to };
+  const start = new Date(f.getTime() - 3 * 3_600_000);
+  return { from: start, to: new Date(t.getTime() + DAY - 3 * 3_600_000 - 1), fromStr: from, toStr: to };
 }
+
+const guard = (run: ToolDef['run']): ToolDef['run'] => async (a) => { try { dates(a); } catch { return INVALID; } return run(a); };
 
 @Injectable()
 export class ReportTools {
@@ -76,21 +84,21 @@ export class ReportTools {
     return [
       {
         name: 'sales_summary', description: 'Sales totals for a date range (money already formatted; quote verbatim).', params: { ...range },
-        run: async (a) => {
+        run: guard(async (a) => {
           const s = await this.sales(a);
           return {
             orders: s.orders, total: jod(s.total), tax: jod(s.tax), refundsTotal: jod(s.refunds.total), netAfterRefunds: jod(s.netAfterRefunds), averageOrder: jod(s.averageOrder),
             byChannel: s.byChannel.map((c) => ({ channel: c.channel, orders: c.orders, total: jod(c.total) })),
           };
-        },
+        }),
       },
       {
         name: 'top_items', description: 'Best selling menu items (max 10) for a date range.', params: { ...range },
-        run: async (a) => (await this.sales(a)).topItems.slice(0, 10).map((t) => ({ name: t.name, qty: t.qty, total: jod(t.total) })),
+        run: guard(async (a) => (await this.sales(a)).topItems.slice(0, 10).map((t) => ({ name: t.name, qty: t.qty, total: jod(t.total) }))),
       },
       {
         name: 'payments_breakdown', description: 'Takings by payment method for a date range.', params: { ...range },
-        run: async (a) => (await this.sales(a)).byTender.map((t) => ({ method: t.method, amount: jod(t.amount) })),
+        run: guard(async (a) => (await this.sales(a)).byTender.map((t) => ({ method: t.method, amount: jod(t.amount) }))),
       },
       {
         name: 'stock_levels', description: 'Stock on hand per product, lowest first (max 25). lowOnly limits to products at or below their minimum.', params: { lowOnly: 'boolean' },
@@ -129,15 +137,22 @@ export class ReportTools {
       },
       {
         name: 'labour_hours', description: 'Scheduled labour minutes and distinct employee count for exactly the date range. Totals only; no cost.', params: { from: 'date', to: 'date' },
-        run: async (a) => {
+        run: guard(async (a) => {
           // Exact requested days, from the same counted shifts as SchedulesService.summary. Overtime is weekly, so it is not reported for an arbitrary range.
           const r = dates(a);
-          const shifts = await this.prisma.db.shiftSchedule.findMany({ where: { status: { in: COUNTED_SHIFTS }, date: { gte: dateOnly(r.fromStr), lte: dateOnly(r.toStr) } } });
+          const LIMIT = 20000;
+          const shifts = await this.prisma.db.shiftSchedule.findMany({
+            where: { status: { in: COUNTED_SHIFTS }, date: { gte: dateOnly(r.fromStr), lte: dateOnly(r.toStr) } },
+            select: { employeeId: true, startAt: true, endAt: true },
+            take: LIMIT + 1,
+          });
+          const rows = shifts.slice(0, LIMIT);
           return {
-            employees: new Set(shifts.map((x) => x.employeeId)).size,
-            scheduledMinutes: shifts.reduce((s, x) => s + Math.round((x.endAt.getTime() - x.startAt.getTime()) / 60_000), 0),
+            employees: new Set(rows.map((x) => x.employeeId)).size,
+            scheduledMinutes: rows.reduce((s, x) => s + Math.round((x.endAt.getTime() - x.startAt.getTime()) / 60_000), 0),
+            ...(shifts.length > LIMIT ? { truncated: true } : {}),
           };
-        },
+        }),
       },
     ];
   }

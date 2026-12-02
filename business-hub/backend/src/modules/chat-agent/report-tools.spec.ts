@@ -81,9 +81,35 @@ describe('ReportTools', () => {
     });
   });
 
-  it('rejects bad dates', async () => {
-    await expect(make().tools.list()[0].run({ from: 'nope', to: 'x' })).rejects.toThrow();
+  describe('range validation', () => {
+    const bad = { error: 'invalid arguments' };
+    const RANGE_TOOLS = ['sales_summary', 'top_items', 'payments_breakdown', 'labour_hours'];
+    const run = (n: string, from: string, to: string) => { const m = make(); return m.tools.list().find((t) => t.name === n)!.run({ from, to }); };
+    it.each(RANGE_TOOLS)('%s rejects bad ranges with a fixed error', async (n) => {
+      expect(await run(n, 'nope', 'x')).toEqual(bad);
+      expect(await run(n, '2026-12-05', '2026-12-01')).toEqual(bad);
+      expect(await run(n, '2026-13-45', '2026-13-45')).toEqual(bad);
+      expect(await run(n, '2026-01-01', '2026-03-05')).toEqual(bad); // 64 days
+    });
+    it.each(RANGE_TOOLS)('%s accepts a 62 day span', async (n) => {
+      expect(await run(n, '2026-01-01', '2026-03-03')).not.toEqual(bad);
+    });
+    it('labour_hours selects only needed columns, bounded', async () => {
+      const m = make();
+      await m.tools.list().find((t) => t.name === 'labour_hours')!.run({ from: '2026-12-01', to: '2026-12-01' });
+      const arg = m.prisma.db.shiftSchedule.findMany.mock.calls[0][0];
+      expect(arg.select).toEqual({ employeeId: true, startAt: true, endAt: true });
+      expect(arg.take).toBe(20001);
+    });
+    it('labour_hours flags truncation', async () => {
+      const m = make();
+      const row = { employeeId: 'e1', startAt: new Date('2026-12-01T06:00:00Z'), endAt: new Date('2026-12-01T07:00:00Z') };
+      m.prisma.db.shiftSchedule.findMany.mockResolvedValue(Array(20001).fill(row));
+      const out: any = await m.tools.list().find((t) => t.name === 'labour_hours')!.run({ from: '2026-12-01', to: '2026-12-01' });
+      expect(out.truncated).toBe(true);
+    });
   });
+
 
   describe('resolveRange', () => {
     beforeEach(() => { jest.useFakeTimers(); jest.setSystemTime(new Date('2026-12-02T21:30:00Z')); });
