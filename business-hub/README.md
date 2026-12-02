@@ -1,4 +1,4 @@
-# Business Hub
+# ALFRED
 
 Multi-tenant F&B operating system for Jordanian operators with 2-20 branches: capture once, validate, post to every module, auto-complete routine steps, escalate only exceptions. Implements the seven workflows of the technical brief (purchasing, POS, recruitment, payroll, online orders, inventory, tax).
 

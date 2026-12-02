@@ -9,11 +9,11 @@ import { LlmChatAdapter } from './llm-chat.adapter';
 import { ReportTools } from './report-tools';
 
 export const REPLIES = {
-  unlinked: { en: 'This number is not linked. Open Settings → Chat assistant in Business Hub.', ar: 'هذا الرقم غير مرتبط. افتح الإعدادات ← مساعد المحادثة في Business Hub.' },
-  linked: { en: 'Linked. Ask me about sales, top items, stock or hours.', ar: 'تم الربط. اسألني عن المبيعات أو الأصناف الأكثر مبيعًا أو المخزون أو ساعات العمل.' },
-  linkFailed: { en: 'That code did not work. Create a new code in Business Hub and try again.', ar: 'لم يعمل هذا الرمز. أنشئ رمزًا جديدًا في Business Hub وحاول مرة أخرى.' },
-  rateLimited: { en: 'You have reached the hourly limit of questions. Please try again later.', ar: 'لقد بلغت الحد الأقصى للأسئلة في الساعة. يرجى المحاولة لاحقًا.' },
-  error: { en: 'Sorry, I could not get that report right now.', ar: 'عذرًا، تعذّر الحصول على هذا التقرير الآن.' },
+  unlinked: { en: "This number isn't linked yet. In ALFRED, open Settings → Ask Alfred to connect it.", ar: 'هذا الرقم غير مرتبط بعد. في ALFRED، افتح الإعدادات ← اسأل ألفرد لربطه.' },
+  linked: { en: "Linked. I'm Alfred. Ask me about sales, top items, stock or hours.", ar: 'تم الربط. أنا ألفرد. اسألني عن المبيعات أو الأصناف الأكثر مبيعًا أو المخزون أو ساعات العمل.' },
+  linkFailed: { en: "That code didn't work. Create a new one in ALFRED and try again.", ar: 'لم يعمل هذا الرمز. أنشئ رمزًا جديدًا في ALFRED وحاول مرة أخرى.' },
+  rateLimited: { en: "You've reached the hourly limit for questions. Please try again a little later.", ar: 'لقد بلغت الحد الأقصى للأسئلة في الساعة. يرجى المحاولة بعد قليل.' },
+  error: { en: "Sorry, I couldn't get that report just now. Please try again shortly.", ar: 'عذرًا، تعذّر عليّ الحصول على هذا التقرير الآن. يرجى المحاولة بعد قليل.' },
 };
 type Lang = 'en' | 'ar';
 type Say = (key: keyof typeof REPLIES) => Promise<boolean>;

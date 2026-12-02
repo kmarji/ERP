@@ -1,4 +1,4 @@
-# Business Hub tablet POS
+# ALFRED tablet POS
 
 Touch-first POS for 10-inch tablets (landscape, English/Arabic RTL). Separate Vite app; talks to the same API.
 

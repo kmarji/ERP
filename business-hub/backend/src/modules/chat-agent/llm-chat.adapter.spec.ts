@@ -90,6 +90,9 @@ describe('chat adapters', () => {
       expect(system).toContain('yesterday is 2026-12-02');
       expect(system).toContain('this week is 2026-11-30..2026-12-06');
       expect(system).toContain('YYYY-MM-DD');
+      expect(system).toContain('You are Alfred');
+      expect(system).toContain('never invent numbers');
+      expect(system).toContain('quote them verbatim');
       // the tenant's week start comes through the injected resolver
       await adapter().answer('sales', tools(), 'en', async (p) => (p === 'this week' ? { from: '2026-11-29', to: '2026-12-05' } : { from: '2026-12-03', to: '2026-12-03' }));
       expect(JSON.parse((f.mock.calls[1] as any)[1].body).system).toContain('this week is 2026-11-29..2026-12-05');

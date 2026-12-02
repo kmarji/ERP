@@ -26,7 +26,7 @@ export default function Login() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-brand-50 p-6">
       <Card className="w-full max-w-sm">
-        <h1 className="mb-1 text-xl font-semibold text-brand-900">Business Hub</h1>
+        <h1 className="mb-1 text-xl font-semibold text-brand-900">ALFRED</h1>
         <p className="mb-5 text-sm text-slate-500">{t('Sign in')}</p>
         <form onSubmit={submit} className="space-y-3">
           <ErrorBox error={login.error} />

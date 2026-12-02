@@ -1,4 +1,4 @@
-# Project memory: Business Hub
+# Project memory: ALFRED
 
 Source of truth for scope: `Business_Hub_Technical_Product_Brief_v3.docx.pdf`. Code: `business-hub/`. Plan: `~/.claude/plans/i-want-you-to-goofy-scroll.md`. No git repo yet; nothing committed.
 

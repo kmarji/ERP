@@ -11,7 +11,7 @@ async function bootstrap() {
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   app.enableCors({ origin: process.env.CORS_ORIGIN?.split(',') ?? ['http://localhost:5173'] });
 
-  const swagger = new DocumentBuilder().setTitle('Business Hub API').setVersion('1.0').addBearerAuth().build();
+  const swagger = new DocumentBuilder().setTitle('ALFRED API').setVersion('1.0').addBearerAuth().build();
   SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, swagger));
 
   await app.listen(process.env.PORT ?? 3000);
