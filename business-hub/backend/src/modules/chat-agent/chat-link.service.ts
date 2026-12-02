@@ -25,24 +25,46 @@ export class ChatLinkService {
     return { code, expiresAt };
   }
 
-  // No tenant context (public webhook, unknown sender): prisma.raw. Wrong, expired and used are indistinguishable.
+  // No tenant context (public webhook, unknown sender): prisma.raw. Wrong, expired, used and refused are indistinguishable.
   async redeem(channel: string, senderId: string, code: string): Promise<boolean> {
-    const codeHash = hash(code);
-    const row = await this.prisma.raw.chatLinkCode.findUnique({ where: { codeHash } });
+    const row = await this.prisma.raw.chatLinkCode.findUnique({ where: { codeHash: hash(code) } });
     if (!row) return false;
+    const key = { channel_senderId: { channel, senderId } };
+    // An active link is never silently rebound: the owner must unlink first. Checked before burning the code.
+    const existing = await this.prisma.raw.chatLink.findUnique({ where: key });
+    const sameOwner = !!existing && existing.userId === row.userId && existing.tenantId === row.tenantId;
+    if (existing && !existing.revokedAt && !sameOwner) return false;
     // Atomic claim: only one concurrent redeemer sees count === 1.
     const claimed = await this.prisma.raw.chatLinkCode.updateMany({
       where: { id: row.id, usedAt: null, expiresAt: { gt: new Date() } },
       data: { usedAt: new Date() },
     });
     if (claimed.count !== 1) return false;
-    const link = await this.prisma.raw.chatLink.upsert({
-      where: { channel_senderId: { channel, senderId } },
-      create: { tenantId: row.tenantId, userId: row.userId, channel, senderId },
-      update: { tenantId: row.tenantId, userId: row.userId, revokedAt: null, createdAt: new Date() },
-    });
+    // v1 is owner-only: the issuer must still be an active owner now.
+    const issuer = await runWithTenant(row.tenantId, () => loadRequestUser(this.prisma, { id: row.userId }));
+    if (!issuer || !isOwner(issuer)) return false;
+    let linkId: string;
+    if (existing && !existing.revokedAt) {
+      linkId = existing.id; // same user and tenant: idempotent, keep createdAt
+    } else if (existing) {
+      // Relink a revoked sender; the revokedAt guard stops two racing relinks both winning.
+      const r = await this.prisma.raw.chatLink.updateMany({
+        where: { channel, senderId, revokedAt: { not: null } },
+        data: { tenantId: row.tenantId, userId: row.userId, revokedAt: null, createdAt: new Date() },
+      });
+      if (r.count !== 1) return false;
+      linkId = existing.id;
+    } else {
+      try {
+        linkId = (await this.prisma.raw.chatLink.create({ data: { tenantId: row.tenantId, userId: row.userId, channel, senderId } })).id;
+      } catch (e: any) {
+        if (e?.code === 'P2002') return false; // lost a race to another first link for this sender
+        throw e;
+      }
+    }
+    const after = { channel, ...(existing?.revokedAt ? { previousUserId: existing.userId, previousTenantId: existing.tenantId } : {}) };
     await runWithTenant(row.tenantId, () =>
-      this.audit.record({ action: 'chat.linked', entityType: 'ChatLink', entityId: link.id, actorId: row.userId, after: { channel } }),
+      this.audit.record({ action: 'chat.linked', entityType: 'ChatLink', entityId: linkId, actorId: row.userId, after }),
     );
     return true;
   }
@@ -51,7 +73,7 @@ export class ChatLinkService {
     const link = await this.prisma.raw.chatLink.findUnique({ where: { channel_senderId: { channel, senderId } } });
     if (!link || link.revokedAt) return null;
     const user = await runWithTenant(link.tenantId, () => loadRequestUser(this.prisma, { id: link.userId }));
-    return user ? { tenantId: link.tenantId, user } : null;
+    return user && isOwner(user) ? { tenantId: link.tenantId, user } : null;
   }
 
   async list() {

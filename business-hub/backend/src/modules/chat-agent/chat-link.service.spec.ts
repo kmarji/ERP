@@ -20,21 +20,22 @@ function make() {
     }),
   };
   const linkApi = {
-    upsert: jest.fn(async ({ where, create, update }: any) => {
-      const k = where.channel_senderId;
-      const ex = links.find((l) => l.channel === k.channel && l.senderId === k.senderId);
-      if (ex) return Object.assign(ex, update);
-      const r = { id: `l${links.length}`, createdAt: new Date(), revokedAt: null, ...create }; links.push(r); return r;
+    create: jest.fn(async ({ data }: any) => {
+      if (links.some((l) => l.channel === data.channel && l.senderId === data.senderId)) throw Object.assign(new Error('unique'), { code: 'P2002' });
+      const r = { id: `l${links.length}`, createdAt: new Date(), revokedAt: null, ...data }; links.push(r); return r;
     }),
-    findUnique: jest.fn(async ({ where }: any) => links.find((l) => l.channel === where.channel_senderId.channel && l.senderId === where.channel_senderId.senderId) ?? null),
-    findMany: jest.fn(async () => links.filter((l) => l.revokedAt === null)),
+    findUnique: jest.fn(async ({ where }: any) => (({ ...links.find((l) => l.channel === where.channel_senderId.channel && l.senderId === where.channel_senderId.senderId) }) as any).id ? { ...links.find((l) => l.channel === where.channel_senderId.channel && l.senderId === where.channel_senderId.senderId) } : null),
+    findMany: jest.fn(async ({ where }: any) => links.filter((l) => l.revokedAt === null && (!where.tenantId || l.tenantId === where.tenantId))),
     updateMany: jest.fn(async ({ where, data }: any) => {
-      const hit = links.filter((l) => l.id === where.id && l.revokedAt === null);
+      const hit = links.filter((l) => (where.id ? l.id === where.id : l.channel === where.channel && l.senderId === where.senderId)
+        && (where.revokedAt === null ? l.revokedAt === null : where.revokedAt?.not === null ? l.revokedAt !== null : true));
       hit.forEach((l) => Object.assign(l, data));
       return { count: hit.length };
     }),
   };
-  const prisma = { db: { chatLinkCode: codeApi, chatLink: linkApi }, raw: { chatLinkCode: codeApi, chatLink: linkApi } };
+  // the real scoped client adds tenantId to every where; emulate it for t1
+  const scopedLink = { ...linkApi, findMany: (a: any) => linkApi.findMany({ ...a, where: { ...a.where, tenantId: 't1' } }) };
+  const prisma = { db: { chatLinkCode: codeApi, chatLink: scopedLink }, raw: { chatLinkCode: codeApi, chatLink: linkApi } };
   const audit = { record: jest.fn(async (e: any) => { audits.push(e); }) };
   return { svc: new ChatLinkService(prisma as any, audit as any), codes, links, audits, audit };
 }
@@ -116,5 +117,74 @@ describe('ChatLinkService', () => {
     expect(await svc.redeem('WHATSAPP', '962791234567', again.code)).toBe(true);
     expect(links).toHaveLength(1);
     expect(await svc.resolve('WHATSAPP', '962791234567')).not.toBeNull();
+  });
+
+  describe('hardening', () => {
+    const redeemFor = async (svc: any, sender: string) => svc.redeem('WHATSAPP', sender, (await svc.createCode('u1')).code);
+
+    it('refuses to rebind an active link to a different user, leaving it unchanged', async () => {
+      const { svc, links, codes } = make();
+      await redeemFor(svc, 's');
+      const { code } = await svc.createCode('u1');
+      codes[codes.length - 1].userId = 'u2';
+      expect(await svc.redeem('WHATSAPP', 's', code)).toBe(false);
+      expect(links[0]).toMatchObject({ userId: 'u1', tenantId: 't1', revokedAt: null });
+    });
+
+    it('refuses to move an active link to a different tenant', async () => {
+      const { svc, links, codes } = make();
+      await redeemFor(svc, 's');
+      const { code } = await svc.createCode('u1');
+      codes[codes.length - 1].tenantId = 't2';
+      expect(await svc.redeem('WHATSAPP', 's', code)).toBe(false);
+      expect(links[0]).toMatchObject({ userId: 'u1', tenantId: 't1' });
+    });
+
+    it('same user re-redeeming an active link is idempotent and keeps createdAt', async () => {
+      const { svc, links } = make();
+      await redeemFor(svc, 's');
+      const created = links[0].createdAt;
+      expect(await redeemFor(svc, 's')).toBe(true);
+      expect(links).toHaveLength(1);
+      expect(links[0].createdAt).toBe(created);
+    });
+
+    it('relinks a revoked sender to a new user and records the previous one', async () => {
+      const { svc, links, codes, audit } = make();
+      await redeemFor(svc, 's');
+      await svc.revoke(links[0].id);
+      const { code } = await svc.createCode('u1');
+      codes[codes.length - 1].userId = 'u2';
+      codes[codes.length - 1].tenantId = 't2';
+      expect(await svc.redeem('WHATSAPP', 's', code)).toBe(true);
+      expect(links[0]).toMatchObject({ userId: 'u2', tenantId: 't2', revokedAt: null });
+      expect(audit.record).toHaveBeenLastCalledWith(expect.objectContaining({ action: 'chat.linked', after: { channel: 'WHATSAPP', previousUserId: 'u1', previousTenantId: 't1' } }));
+    });
+
+    it('does not link when the issuer was deactivated or demoted before redeem', async () => {
+      const { svc, links } = make();
+      const { code } = await svc.createCode('u1');
+      loadUser.mockResolvedValueOnce(null);
+      expect(await svc.redeem('WHATSAPP', 's', code)).toBe(false);
+      expect(links).toHaveLength(0);
+      const second = await svc.createCode('u1');
+      loadUser.mockResolvedValueOnce({ ...OWNER, roles: [{ key: 'FINANCE', legalEntityId: null, branchId: null }] } as any);
+      expect(await svc.redeem('WHATSAPP', 's', second.code)).toBe(false);
+      expect(links).toHaveLength(0);
+    });
+
+    it('resolve returns null once the linked user is demoted', async () => {
+      const { svc } = make();
+      await redeemFor(svc, 's');
+      loadUser.mockResolvedValueOnce({ ...OWNER, roles: [{ key: 'FINANCE', legalEntityId: null, branchId: null }] } as any);
+      expect(await svc.resolve('WHATSAPP', 's')).toBeNull();
+    });
+
+    it('list only returns the current tenant links', async () => {
+      const { svc, links } = make();
+      await redeemFor(svc, '962791234567');
+      links.push({ id: 'x', tenantId: 't2', userId: 'u9', channel: 'WHATSAPP', senderId: 'other', createdAt: new Date(), revokedAt: null });
+      expect((await svc.list()).map((l: any) => l.id)).toEqual([links[0].id]);
+    });
   });
 });
