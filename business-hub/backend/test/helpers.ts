@@ -9,7 +9,7 @@ export const PASSWORD = 'correct-horse-battery';
 
 export async function createApp(override: (b: TestingModuleBuilder) => TestingModuleBuilder = (b) => b) {
   const mod = await override(Test.createTestingModule({ imports: [AppModule] })).compile();
-  const app: INestApplication = mod.createNestApplication();
+  const app: INestApplication = mod.createNestApplication({ rawBody: true });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   await app.init();
   return { app, http: request(app.getHttpServer()), prisma: app.get(PrismaService) };

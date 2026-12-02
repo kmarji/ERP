@@ -32,6 +32,6 @@ import { requireStub } from '../integrations/adapter-mode';
       },
     },
   ],
-  exports: [OrdersService, RefundsService, SalesPostingService, SettlementsService],
+  exports: [OrdersService, RefundsService, SalesPostingService, SettlementsService, PosReportsService],
 })
 export class PosModule {}

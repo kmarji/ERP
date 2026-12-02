@@ -3042,3 +3042,40 @@ model ContractTemplate {
 
   @@index([tenantId, active])
 }
+
+// Owner chat agent: a messaging sender (WhatsApp/Telegram) linked to a user.
+// A revoked link keeps its row; relinking updates it (revokedAt = null, new userId).
+model ChatLink {
+  id        String    @id @default(uuid())
+  tenantId  String
+  userId    String
+  channel   String // WHATSAPP | TELEGRAM
+  senderId  String
+  createdAt DateTime  @default(now())
+  revokedAt DateTime?
+
+  @@unique([channel, senderId])
+  @@index([tenantId, userId])
+}
+
+// One-time code the user sends from the chat to link the sender (stored hashed).
+model ChatLinkCode {
+  id        String    @id @default(uuid())
+  tenantId  String
+  userId    String
+  codeHash  String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  @@index([tenantId, userId])
+}
+
+// Webhook de-duplication. No tenantId: written before the sender is resolved.
+model ChatSeenMessage {
+  id        String   @id @default(uuid())
+  channel   String
+  messageId String
+  createdAt DateTime @default(now())
+
+  @@unique([channel, messageId])
+}

@@ -5,9 +5,10 @@ import { api } from '../lib/api';
 import { formatDate } from '../lib/format';
 import { nameOf, useList } from '../lib/lookups';
 
+import ChatAssistant from './ChatAssistant';
 import Roles from './Roles';
 
-const TABS = ['Organization', 'Users', 'Roles', 'Delegations', 'Integrations'];
+const TABS = ['Organization', 'Users', 'Roles', 'Delegations', 'Integrations', 'Chat assistant'];
 
 const Form = ({ onSubmit, children }: { onSubmit: () => void; children: ReactNode }) => (
   <form className="space-y-2" onSubmit={(e: FormEvent) => { e.preventDefault(); onSubmit(); }}>{children}</form>
@@ -67,6 +68,7 @@ export default function Settings() {
       <Tabs tabs={TABS} value={tab} onChange={setTab} />
 
       {tab === 'Roles' && <Roles />}
+      {tab === 'Chat assistant' && <ChatAssistant />}
 
       {tab === 'Organization' && (
         <div className="grid gap-6 lg:grid-cols-2">
