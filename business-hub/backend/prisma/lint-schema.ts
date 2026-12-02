@@ -27,7 +27,7 @@ for (let i = 0; i < src.length; i++) {
   checked++;
 }
 
-// Every model except Tenant must be tenant-scoped, or the isolation extension cannot protect it.
+// Every model except Tenant (and ChatSeenMessage, webhook de-dup written before the tenant is known) must be tenant-scoped, or the isolation extension cannot protect it.
 let model: string | null = null;
 let hasTenant = false;
 for (const line of src) {
@@ -38,7 +38,7 @@ for (const line of src) {
   } else if (model && /^\s+tenantId\s/.test(line)) {
     hasTenant = true;
   } else if (model && line.trim() === '}') {
-    if (!hasTenant && model !== 'Tenant') errors.push(`${model}: no tenantId (not covered by tenant scoping)`);
+    if (!hasTenant && !['Tenant', 'ChatSeenMessage'].includes(model)) errors.push(`${model}: no tenantId (not covered by tenant scoping)`);
     model = null;
   }
 }
