@@ -60,7 +60,7 @@ function PrinterSection() {
       </div>
       <div className="flex gap-3">
         <Btn onClick={() => { printer.set(p); setMsg('Saved.'); }}>Save</Btn>
-        <Btn tone="ghost" onClick={async () => { printer.set(p); try { await printReceipt({ title: 'Business Hub POS' }); setMsg('Test page sent.'); } catch (e: any) { setMsg(`Failed: ${e?.message ?? e}`); } }}>Test print</Btn>
+        <Btn tone="ghost" onClick={async () => { printer.set(p); try { await printReceipt({ title: 'ALFRED POS' }); setMsg('Test page sent.'); } catch (e: any) { setMsg(`Failed: ${e?.message ?? e}`); } }}>Test print</Btn>
         <Btn tone="ghost" onClick={() => { printer.clear(); setP({ ip: '', port: 9100, widthMm: 80 }); setMsg('Printer removed.'); }}>Remove</Btn>
       </div>
       {msg && <p className="text-slate-600">{msg}</p>}

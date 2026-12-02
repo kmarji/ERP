@@ -1,4 +1,4 @@
-# Business Hub: demo guide
+# ALFRED: demo guide
 
 Demo data and credentials only. Never reuse any of this in production.
 

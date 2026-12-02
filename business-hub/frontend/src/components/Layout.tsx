@@ -32,7 +32,7 @@ export function Layout() {
   return (
     <div className="flex h-screen overflow-hidden">
       <aside className="w-60 shrink-0 overflow-y-auto bg-brand-900 text-white">
-        <div className="px-5 py-5 text-lg font-semibold tracking-tight">Business Hub</div>
+        <div className="px-5 py-5 text-lg font-semibold tracking-tight">ALFRED</div>
         <nav className="space-y-5 px-3 pb-6">
           {groups.map((g) => (
             <div key={g}>

@@ -1,4 +1,4 @@
-# Business Hub
+# ALFRED
 
 Multi-tenant F&B operating system (Jordan, 2-20 branches). Code lives in `business-hub/`; see `business-hub/README.md` and `business-hub/docs/`.
 

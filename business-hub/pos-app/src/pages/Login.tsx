@@ -29,7 +29,7 @@ export default function Login() {
   return (
     <div className="flex h-full items-center justify-center bg-brand-900 p-6">
       <form onSubmit={submit} className="w-full max-w-md space-y-3 rounded-2xl bg-white p-6">
-        <h1 className="text-2xl font-semibold">Business Hub POS</h1>
+        <h1 className="text-2xl font-semibold">ALFRED POS</h1>
         <Err error={login.error} />
         <Input placeholder={t('Business')} value={tenant} onChange={(e) => setTenant(e.target.value)} autoCapitalize="none" />
         <Input type="email" placeholder={t('Email')} value={email} onChange={(e) => setEmail(e.target.value)} autoCapitalize="none" />
