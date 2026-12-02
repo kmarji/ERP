@@ -1,4 +1,4 @@
-import { Controller, Delete, ForbiddenException, Get, HttpCode, Inject, Logger, NotFoundException, Param, Post, Query, RawBodyRequest, Req, Res, UnauthorizedException } from '@nestjs/common';
+import { Controller, Delete, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, Post, Query, RawBodyRequest, Req, Res, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
@@ -19,8 +19,6 @@ const wellFormed = (m: InboundMessage) => nonEmpty(m.senderId, 200) && nonEmpty(
 @ApiTags('chat')
 @Controller('chat')
 export class ChatAgentController {
-  private readonly log = new Logger(ChatAgentController.name);
-
   constructor(
     @Inject(CHAT_CHANNELS) private readonly channels: ChannelMap,
     private readonly links: ChatLinkService,
@@ -63,7 +61,7 @@ export class ChatAgentController {
     for (const msg of channel.parse(raw).filter(wellFormed)) {
       if (!(await this.agent.claim(msg))) continue;
       // Answer after the 200: an LLM turn can take over a minute and providers retry slow webhooks. Tests run inline.
-      const job = this.agent.handle(msg, channel, req.ip ?? '').catch((e) => this.log.error(`chat message failed: ${(e as Error).message}`));
+      const job = this.agent.handle(msg, channel, req.ip ?? ''); // never rejects
       if (process.env.CHAT_INLINE === '1') await job;
     }
     return {};

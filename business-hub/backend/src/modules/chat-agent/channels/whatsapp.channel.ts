@@ -12,6 +12,7 @@ const safeEqual = (a: string, b: string): boolean => {
 
 export class WhatsAppChannel implements ChatChannel {
   readonly name = 'whatsapp';
+  readonly signed = true;
 
   constructor(private readonly config: ConfigService) {}
 

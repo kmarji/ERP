@@ -3,13 +3,15 @@ import { createHmac, randomUUID } from 'node:crypto';
 import * as request from 'supertest';
 import { PrismaService } from '../src/common/prisma/prisma.service';
 import { ConsoleChannel } from '../src/modules/chat-agent/channels/console.channel';
-import { Http, auth, createApp, makeUser } from './helpers';
+import { LlmChatAdapter } from '../src/modules/chat-agent/llm-chat.adapter';
+import { Http, auth, createApp, makeUser, newTenant } from './helpers';
 import { PosWorld, posHelpers, setupPos } from './pos-fixtures';
 
 const UNLINKED = 'This number is not linked. Open Settings → Chat assistant in Business Hub.';
 const LINKED = 'Linked. Ask me about sales, top items, stock or hours.';
 const LINK_FAILED = 'That code did not work. Create a new code in Business Hub and try again.';
 const RATE_LIMITED = 'You have reached the hourly limit of questions. Please try again later.';
+const SORRY = 'Sorry, I could not get that report right now.';
 
 describe('M19 owner chat agent', () => {
   let app: INestApplication;
@@ -53,7 +55,7 @@ describe('M19 owner chat agent', () => {
     const code = await newCode();
     expect(await say(OWNER, `LINK ${code}`)).toEqual([LINKED]);
     expect(await say(OTHER, `LINK ${code}`)).toEqual([LINK_FAILED]);
-    expect(await say(OTHER, 'LINK nonsense-shape')).toEqual([LINK_FAILED]);
+    expect(await say(OTHER, 'LINK nonsense-shape')).toEqual([UNLINKED]); // not the LINK shape: an ordinary message
     const links = (await http.get('/chat/links').set(auth(w.T.token)).expect(200)).body;
     expect(links).toEqual([expect.objectContaining({ channel: 'console', senderMasked: '••••one' })]);
   });
@@ -83,6 +85,10 @@ describe('M19 owner chat agent', () => {
     expect(ev.after).toMatchObject({ question: "show me today's sales", channel: 'console' });
     expect(JSON.stringify((ev.after as any).toolsCalled)).toContain('sales_summary');
     expect(ev.outcome).toBe('SUCCESS');
+    // a question that merely starts with "link" is answered, not treated as a link attempt
+    const [other] = await say(OWNER, 'link between sales and stock?');
+    expect(other).toBeDefined();
+    expect(other).not.toBe(LINK_FAILED);
   });
 
   it('(d) a repeated messageId is handled once', async () => {
@@ -99,6 +105,22 @@ describe('M19 owner chat agent', () => {
       data: Array.from({ length: 60 - have }, () => ({ tenantId: w.T.tenantId, actorId: w.T.ownerId, actorType: 'USER', action: 'chat.question', entityType: 'ChatLink', outcome: 'SUCCESS' })),
     });
     expect(await say(OWNER, 'sales today')).toEqual([RATE_LIMITED]);
+  });
+
+  it('(h) concurrent questions are serialized per owner, so the hourly quota holds', async () => {
+    const owner3 = await makeUser(http, w.T, 'owner3', 'OWNER');
+    const sender = `${run}:owner3-cell`;
+    expect(await say(sender, `LINK ${await newCode(owner3.token)}`)).toEqual([LINKED]);
+    const have = (await questions(owner3.id)).length;
+    await prisma.raw.auditEvent.createMany({
+      data: Array.from({ length: 59 - have }, () => ({ tenantId: w.T.tenantId, actorId: owner3.id, actorType: 'USER', action: 'chat.question', entityType: 'ChatLink', outcome: 'SUCCESS' })),
+    });
+    const before = consoleCh.sent.length;
+    const reqs = [1, 2, 3].map(() => http.post('/chat/console').send({ senderId: sender, messageId: randomUUID(), text: 'sales today' }));
+    await Promise.all(reqs.map((r) => r.expect(200)));
+    const replies = consoleCh.sent.slice(before).filter((m) => m.senderId === sender).map((m) => m.text);
+    expect(replies.filter((t) => t === RATE_LIMITED)).toHaveLength(2);
+    expect(replies.filter((t) => t.startsWith('Sales '))).toHaveLength(1);
   });
 
   it('(e) revoking the link stops answers', async () => {
@@ -137,7 +159,12 @@ describe('M19 owner chat agent', () => {
       await http2.get('/chat/whatsapp').query({ 'hub.mode': 'subscribe', 'hub.verify_token': 'no', 'hub.challenge': 'c123' }).expect(403);
     });
 
-    it('rejects a bad signature and accepts a good one', async () => {
+    it('rejects a bad signature before recording the message, and accepts a good one', async () => {
+      const wamid = `wamid.${randomUUID()}`;
+      const msgBody = JSON.stringify({ entry: [{ changes: [{ value: { messages: [{ from: '962790000000', id: wamid, type: 'text', text: { body: 'hi' } }] } }] }] });
+      await http2.post('/chat/whatsapp').set('Content-Type', 'application/json').set('X-Hub-Signature-256', 'sha256=00').send(msgBody).expect(401);
+      expect(await prisma.raw.chatSeenMessage.count({ where: { messageId: wamid } })).toBe(0);
+
       const body = JSON.stringify({ entry: [{ changes: [{ value: { statuses: [{ id: 'x' }] } }] }] });
       const sig = 'sha256=' + createHmac('sha256', 'sek').update(body).digest('hex');
       await http2.post('/chat/whatsapp').set('Content-Type', 'application/json').set('X-Hub-Signature-256', 'sha256=00').send(body).expect(401);
@@ -150,5 +177,39 @@ describe('M19 owner chat agent', () => {
       const ch = (await http2.get('/chat/channels').set(auth(token)).expect(200)).body;
       expect(ch).toEqual({ channels: ['console', 'whatsapp'], contact: { whatsapp: '+962700000000' } });
     });
+  });
+});
+
+describe('M19 chat agent: console is opt-in', () => {
+  it('registers no channel when CHAT_CHANNELS is unset', async () => {
+    const saved = process.env.CHAT_CHANNELS;
+    delete process.env.CHAT_CHANNELS;
+    const { app } = await createApp();
+    process.env.CHAT_CHANNELS = saved;
+    try {
+      await request(app.getHttpServer()).post('/chat/console').send({ senderId: 'x', messageId: randomUUID(), text: 'hi' }).expect(404);
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe('M19 chat agent: errors get the fixed reply', () => {
+  it('an LLM failure replies with the sorry text and audits FAILURE', async () => {
+    const { app, http, prisma } = await createApp((b) => b.overrideProvider(LlmChatAdapter).useValue({ answer: async () => { throw new Error('llm down'); } }));
+    try {
+      const T = await newTenant(http, 'm19err');
+      const ch = app.get(ConsoleChannel);
+      const sender = `err:${randomUUID().slice(0, 8)}`;
+      const code = (await http.post('/chat/link-code').set(auth(T.token)).expect(201)).body.code;
+      await http.post('/chat/console').send({ senderId: sender, messageId: randomUUID(), text: `LINK ${code}` }).expect(200);
+      await http.post('/chat/console').send({ senderId: sender, messageId: randomUUID(), text: 'sales today' }).expect(200);
+      expect(ch.sent.filter((m) => m.senderId === sender).map((m) => m.text)).toEqual([LINKED, SORRY]);
+      const [ev] = await prisma.raw.auditEvent.findMany({ where: { tenantId: T.tenantId, action: 'chat.question' } });
+      expect(ev).toMatchObject({ outcome: 'FAILURE', actorId: T.ownerId });
+      expect(ev.after).toMatchObject({ question: 'sales today' });
+    } finally {
+      await app.close();
+    }
   });
 });

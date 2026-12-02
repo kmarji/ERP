@@ -7,11 +7,25 @@ import { WorkforceModule } from '../workforce/workforce.module';
 import { ChatChannel } from './channels/chat-channel';
 import { ConsoleChannel } from './channels/console.channel';
 import { WhatsAppChannel } from './channels/whatsapp.channel';
-import { CHAT_CHANNELS, ChatAgentController } from './chat-agent.controller';
+import { CHAT_CHANNELS, ChannelMap, ChatAgentController } from './chat-agent.controller';
 import { ChatAgentService } from './chat-agent.service';
 import { ChatLinkService } from './chat-link.service';
 import { ClaudeChatAdapter, LlmChatAdapter, StubChatAdapter } from './llm-chat.adapter';
 import { ReportTools } from './report-tools';
+
+// Channels are opt-in. The console channel has no signature check, so it is for development and tests only.
+export function chatChannels(c: ConfigService, console: ConsoleChannel): ChannelMap {
+  const names = (c.get<string>('CHAT_CHANNELS') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (names.includes('console') && c.get<string>('NODE_ENV') === 'production') {
+    throw new Error("CHAT_CHANNELS includes 'console', which accepts unsigned messages and is refused when NODE_ENV=production");
+  }
+  const make = (n: string): ChatChannel => {
+    if (n === 'console') return console;
+    if (n === 'whatsapp') return new WhatsAppChannel(c);
+    throw new Error(`Unknown chat channel '${n}' in CHAT_CHANNELS (use console, whatsapp)`);
+  };
+  return new Map(names.map((n) => [n, make(n)]));
+}
 
 @Module({
   imports: [PosModule, InventoryModule, WorkforceModule],
@@ -21,15 +35,7 @@ import { ReportTools } from './report-tools';
     {
       provide: CHAT_CHANNELS,
       inject: [ConfigService, ConsoleChannel],
-      useFactory: (c: ConfigService, console: ConsoleChannel) => {
-        const names = (c.get<string>('CHAT_CHANNELS') ?? 'console').split(',').map((s) => s.trim()).filter(Boolean);
-        const make = (n: string): ChatChannel => {
-          if (n === 'console') return console;
-          if (n === 'whatsapp') return new WhatsAppChannel(c);
-          throw new Error(`Unknown chat channel '${n}' in CHAT_CHANNELS (use console, whatsapp)`);
-        };
-        return new Map(names.map((n) => [n, make(n)]));
-      },
+      useFactory: chatChannels,
     },
     {
       provide: LlmChatAdapter,

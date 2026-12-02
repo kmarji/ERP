@@ -20,15 +20,21 @@ const MINUTE = 60_000;
 const QUESTIONS_PER_HOUR = 60;
 const LINK_WINDOW = 10 * MINUTE;
 const LINK_PER_SENDER = 5;
-// WhatsApp traffic all arrives from Meta's servers, so the per-IP cap must be loose; the per-sender cap is the real brute-force bound.
+// Only for unsigned channels: signed traffic (WhatsApp) all arrives from the provider's IPs, where a per-IP cap would be global.
 const LINK_PER_IP = 30;
+const LINK_SHAPE = /^link\s+([a-z0-9]{8})$/i;
 const MAX_TEXT = 1000;
+const MAX_KEYS = 10_000;
+
+type Reply = (text: string) => Promise<boolean>;
 
 @Injectable()
 export class ChatAgentService {
   private readonly log = new Logger(ChatAgentService.name);
   // ponytail: in-memory, per process; move to Redis if the backend runs more than one instance.
   private readonly hits = new Map<string, number[]>();
+  // Tail of each owner's processing chain: one question at a time per owner keeps count -> answer -> audit atomic.
+  private readonly chains = new Map<string, Promise<void>>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -49,34 +55,51 @@ export class ChatAgentService {
     }
   }
 
+  /** Never throws. At most one reply per message; any unexpected error gets the fixed sorry text. */
   async handle(msg: InboundMessage, channel: ChatChannel, ip = ''): Promise<void> {
-    const text = msg.text.trim().slice(0, MAX_TEXT);
-    if (/^link(\s|$)/i.test(text)) return this.link(msg, channel, text, ip);
-    const who = await this.links.resolve(msg.channel, msg.senderId);
-    if (!who) {
-      if (this.hit(`unlinked:${msg.channel}:${msg.senderId}`, 1, MINUTE)) await channel.send(msg.senderId, REPLIES.unlinked);
-      return;
+    let replied = false;
+    const reply: Reply = async (text) => {
+      replied = true;
+      try {
+        await channel.send(msg.senderId, text);
+        return true;
+      } catch (e) {
+        this.log.error(`chat reply failed: ${(e as Error).message}`);
+        return false;
+      }
+    };
+    try {
+      const text = msg.text.trim().slice(0, MAX_TEXT);
+      const code = text.match(LINK_SHAPE)?.[1];
+      if (code) return await this.link(msg, channel, code, ip, reply);
+      const who = await this.links.resolve(msg.channel, msg.senderId);
+      if (!who) {
+        if (this.hit(`unlinked:${msg.channel}:${msg.senderId}`, 1, MINUTE)) await reply(REPLIES.unlinked);
+        return;
+      }
+      await this.serial(who.user.id, () => runWithTenant(who.tenantId, () => this.answer(msg, text, reply), who.user));
+    } catch (e) {
+      this.log.error(`chat message failed: ${(e as Error).message}`);
+      if (!replied) await reply(REPLIES.error);
     }
-    await runWithTenant(who.tenantId, () => this.answer(msg, channel, text), who.user);
   }
 
-  // Every failure (throttled, malformed, wrong, expired, used, refused, error) gets the same reply.
-  private async link(msg: InboundMessage, channel: ChatChannel, text: string, ip: string) {
+  // Every failure (throttled, wrong, expired, used, refused, error) gets the same reply.
+  private async link(msg: InboundMessage, channel: ChatChannel, code: string, ip: string, reply: Reply) {
     const bySender = this.hit(`link:${msg.channel}:${msg.senderId}`, LINK_PER_SENDER, LINK_WINDOW);
-    const byIp = this.hit(`link-ip:${ip}`, LINK_PER_IP, LINK_WINDOW);
-    const code = text.match(/^link\s+([a-z0-9]{8})$/i)?.[1];
+    const byIp = channel.signed || this.hit(`link-ip:${msg.channel}:${ip}`, LINK_PER_IP, LINK_WINDOW);
     let ok = false;
-    if (bySender && byIp && code) {
+    if (bySender && byIp) {
       ok = await this.links.redeem(msg.channel, msg.senderId, code).catch((e) => {
         this.log.error(`chat link failed: ${(e as Error).message}`);
         return false;
       });
     }
-    await channel.send(msg.senderId, ok ? REPLIES.linked : REPLIES.linkFailed);
+    await reply(ok ? REPLIES.linked : REPLIES.linkFailed);
   }
 
-  // Runs inside the linked owner's tenant context.
-  private async answer(msg: InboundMessage, channel: ChatChannel, question: string) {
+  // Runs inside the linked owner's tenant context, serialized per owner.
+  private async answer(msg: InboundMessage, question: string, reply: Reply) {
     const user = currentUser()!;
     const toolsCalled: { name: string; args: Record<string, unknown> }[] = [];
     const record = (outcome: string) =>
@@ -85,30 +108,43 @@ export class ChatAgentService {
       where: { action: 'chat.question', actorId: user.id, outcome: { in: ['SUCCESS', 'FAILURE'] }, createdAt: { gte: new Date(Date.now() - 60 * MINUTE) } },
     });
     if (asked >= QUESTIONS_PER_HOUR) {
-      await channel.send(msg.senderId, REPLIES.rateLimited);
+      await reply(REPLIES.rateLimited);
       await record('DENIED');
       return;
     }
+    let text = REPLIES.error;
+    let outcome = 'FAILURE';
     try {
       const tools = this.tools.list().map((t) => ({ ...t, run: (args: Record<string, unknown>) => (toolsCalled.push({ name: t.name, args }), t.run(args)) }));
-      const lang = /[؀-ۿ]/.test(question) ? 'ar' : 'en';
-      const { text } = await this.llm.answer(question, tools, lang, (p) => this.tools.resolveRange(p));
-      await channel.send(msg.senderId, text);
-      await record('SUCCESS');
+      const lang = /[\u0600-\u06FF]/.test(question) ? 'ar' : 'en';
+      text = (await this.llm.answer(question, tools, lang, (p) => this.tools.resolveRange(p))).text;
+      outcome = 'SUCCESS';
     } catch (e) {
       this.log.error(`chat answer failed: ${(e as Error).message}`);
-      await channel.send(msg.senderId, REPLIES.error).catch(() => undefined);
-      await record('FAILURE');
     }
+    const sent = await reply(text);
+    await record(sent ? outcome : 'FAILURE');
+  }
+
+  private serial(key: string, fn: () => Promise<void>): Promise<void> {
+    const run = (this.chains.get(key) ?? Promise.resolve()).then(fn);
+    const tail = run.catch(() => undefined);
+    this.chains.set(key, tail);
+    void tail.then(() => {
+      if (this.chains.get(key) === tail) this.chains.delete(key);
+    });
+    return run;
   }
 
   // Sliding-window counter: true while key has at most max hits within windowMs (this hit included).
+  // Map order is recency order (delete + set), so at the cap the least recently hit key is evicted in O(1).
   private hit(key: string, max: number, windowMs: number): boolean {
     const now = Date.now();
     const recent = (this.hits.get(key) ?? []).filter((t) => now - t < windowMs).slice(-max);
     recent.push(now);
+    this.hits.delete(key);
     this.hits.set(key, recent);
-    if (this.hits.size > 10_000) for (const [k, v] of this.hits) if (now - v[v.length - 1] >= LINK_WINDOW) this.hits.delete(k);
+    if (this.hits.size > MAX_KEYS) this.hits.delete(this.hits.keys().next().value!);
     return recent.length <= max;
   }
 }
