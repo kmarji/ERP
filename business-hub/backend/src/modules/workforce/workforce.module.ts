@@ -12,6 +12,6 @@ import { SelfServiceController, WorkforceController } from './workforce.controll
 @Module({
   controllers: [WorkforceController, SelfServiceController],
   providers: [WeekService, OverHoursService, AttendanceService, SchedulesService, TimeService, LeaveService, CoverageService],
-  exports: [AttendanceService, LeaveService],
+  exports: [AttendanceService, LeaveService, SchedulesService],
 })
 export class WorkforceModule {}
