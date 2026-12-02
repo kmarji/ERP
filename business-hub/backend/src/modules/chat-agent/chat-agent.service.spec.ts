@@ -1,6 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { ChatChannel, InboundMessage } from './channels/chat-channel';
 import { ConsoleChannel } from './channels/console.channel';
+import { ClaudeChatAdapter } from './llm-chat.adapter';
 import { chatChannels } from './chat-agent.module';
 import { ChatAgentService, REPLIES } from './chat-agent.service';
 
@@ -32,7 +33,7 @@ describe('ChatAgentService', () => {
     const s = make(true);
     for (let i = 0; i < 7; i++) await s.svc.handle(s.msg('same', 'LINK AAAAAAAA'), s.channel, '');
     expect(s.links.redeem).toHaveBeenCalledTimes(5);
-    expect(s.channel.send.mock.calls.every(([, t]) => t === REPLIES.linkFailed)).toBe(true);
+    expect(s.channel.send.mock.calls.every(([, t]) => t === REPLIES.linkFailed.en)).toBe(true);
   });
 
   it('only the exact LINK <8 chars> shape takes the link path', async () => {
@@ -61,13 +62,59 @@ describe('ChatAgentService', () => {
     const a = make();
     a.links.resolve.mockRejectedValue(new Error('db down'));
     await a.svc.handle(a.msg('a', 'sales today'), a.channel, '');
-    expect(a.channel.send.mock.calls).toEqual([['a', REPLIES.error]]);
+    expect(a.channel.send.mock.calls).toEqual([['a', REPLIES.error.en]]);
 
     const b = make();
     b.llm.answer.mockRejectedValue(new Error('llm down'));
     b.channel.send.mockRejectedValue(new Error('send down'));
     await expect(b.svc.handle(b.msg('a', 'sales today'), b.channel, '')).resolves.toBeUndefined();
     expect(b.audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'chat.question', outcome: 'FAILURE' }));
+  });
+});
+
+describe('ChatAgentService outcomes and language', () => {
+  it('a broken LLM setup is audited FAILURE but still replies; a real answer is SUCCESS', async () => {
+    const c = make();
+    c.llm.answer.mockResolvedValue({ text: 'I can answer...', fallback: true });
+    await c.svc.handle(c.msg('a', 'sales today'), c.channel, '');
+    expect(c.channel.send).toHaveBeenCalledWith('a', 'I can answer...');
+    expect(c.audit.record).toHaveBeenLastCalledWith(expect.objectContaining({ outcome: 'FAILURE' }));
+    c.llm.answer.mockResolvedValue({ text: 'answer' });
+    await c.svc.handle(c.msg('a', 'sales today'), c.channel, '');
+    expect(c.audit.record).toHaveBeenLastCalledWith(expect.objectContaining({ outcome: 'SUCCESS' }));
+  });
+
+  it('with the real Claude adapter, a 401 is audited FAILURE', async () => {
+    const c = make();
+    const fetch = jest.spyOn(global, 'fetch' as any).mockResolvedValue({ ok: false, status: 401, json: async () => ({}) } as any);
+    const svc = new ChatAgentService(c.prisma, c.links, { list: () => [], resolveRange: async () => ({ from: '2026-12-02', to: '2026-12-02' }) } as any, new ClaudeChatAdapter('sk-x', 'm'), c.audit);
+    await svc.handle(c.msg('a', 'sales today'), c.channel, '');
+    expect(c.audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'chat.question', outcome: 'FAILURE' }));
+    fetch.mockRestore();
+  });
+
+  it('fixed replies follow the language of the message', async () => {
+    const ar = 'مبيعات اليوم';
+    const unlinked = make();
+    unlinked.links.resolve.mockResolvedValue(null);
+    await unlinked.svc.handle(unlinked.msg('a', ar), unlinked.channel, '');
+    expect(unlinked.channel.send).toHaveBeenCalledWith('a', REPLIES.unlinked.ar);
+
+    const limited = make();
+    limited.prisma.db.auditEvent.count.mockResolvedValue(60);
+    await limited.svc.handle(limited.msg('a', ar), limited.channel, '');
+    await limited.svc.handle(limited.msg('a', 'sales today'), limited.channel, '');
+    expect(limited.channel.send.mock.calls).toEqual([['a', REPLIES.rateLimited.ar], ['a', REPLIES.rateLimited.en]]);
+
+    const failing = make();
+    failing.llm.answer.mockRejectedValue(new Error('x'));
+    await failing.svc.handle(failing.msg('a', ar), failing.channel, '');
+    failing.links.resolve.mockRejectedValue(new Error('db'));
+    await failing.svc.handle(failing.msg('a', ar), failing.channel, '');
+    expect(failing.channel.send.mock.calls).toEqual([['a', REPLIES.error.ar], ['a', REPLIES.error.ar]]);
+
+    // every fixed reply has natural Arabic text
+    for (const r of Object.values(REPLIES)) expect(r.ar).toMatch(/[\u0600-\u06FF]/);
   });
 });
 

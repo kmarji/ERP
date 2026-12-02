@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ClaudeChatAdapter, StubChatAdapter } from './llm-chat.adapter';
 import { ToolDef } from './report-tools';
 
@@ -81,12 +82,53 @@ describe('chat adapters', () => {
       expect((f.mock.calls[0] as any)[1].signal).toBeDefined();
     });
 
+    it('tells the model today, yesterday and this week in Amman time', async () => {
+      const f = jest.spyOn(global, 'fetch' as any).mockResolvedValue({ ok: true, json: async () => ({ content: [{ type: 'text', text: 'hi' }] }) } as any);
+      await adapter().answer('sales yesterday', tools(), 'en'); // 21:30 UTC on 2 Dec is 00:30 on 3 Dec in Amman
+      const system = JSON.parse((f.mock.calls[0] as any)[1].body).system;
+      expect(system).toContain('Today in Amman is 2026-12-03');
+      expect(system).toContain('yesterday is 2026-12-02');
+      expect(system).toContain('this week is 2026-11-30..2026-12-06');
+      expect(system).toContain('YYYY-MM-DD');
+      // the tenant's week start comes through the injected resolver
+      await adapter().answer('sales', tools(), 'en', async (p) => (p === 'this week' ? { from: '2026-11-29', to: '2026-12-05' } : { from: '2026-12-03', to: '2026-12-03' }));
+      expect(JSON.parse((f.mock.calls[1] as any)[1].body).system).toContain('this week is 2026-11-29..2026-12-05');
+    });
+
+    it('sends a fixed error to the model when a tool throws, never the raw message', async () => {
+      const t = tools();
+      t[0].run.mockRejectedValue(new Error('connect ECONNREFUSED db-secret-host.internal:5432'));
+      const f = jest.spyOn(global, 'fetch' as any)
+        .mockResolvedValueOnce(toolUse('sales_summary') as any)
+        .mockResolvedValueOnce({ ok: true, json: async () => ({ content: [{ type: 'text', text: 'sorry' }] }) } as any);
+      await adapter().answer('sales', t, 'en');
+      const body = (f.mock.calls[1] as any)[1].body as string;
+      expect(body).not.toContain('db-secret-host');
+      const result = JSON.parse(body).messages[2].content[0];
+      expect(result).toMatchObject({ type: 'tool_result', content: 'Error: the report failed', is_error: true });
+    });
+
+    it('marks a broken setup as a fallback and logs only the status', async () => {
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      jest.spyOn(global, 'fetch' as any).mockResolvedValue({ ok: false, status: 401, json: async () => ({ error: 'invalid x-api-key body' }) } as any);
+      const r = await new ClaudeChatAdapter('sk-secret', 'm').answer('sales', tools(), 'en');
+      expect(r).toMatchObject({ fallback: true });
+      expect(r.text).toContain('sales');
+      expect(warn).toHaveBeenCalledWith('chat llm http 401');
+      expect(JSON.stringify(warn.mock.calls)).not.toMatch(/sk-secret|invalid x-api-key/);
+      jest.spyOn(global, 'fetch' as any).mockResolvedValue({ ok: true, json: async () => { throw new Error('bad json'); } } as any);
+      expect(await adapter().answer('sales', tools(), 'en')).toMatchObject({ fallback: true });
+      jest.spyOn(global, 'fetch' as any).mockRejectedValue(new Error('boom'));
+      expect(await adapter().answer('sales', tools(), 'en')).toMatchObject({ fallback: true });
+    });
+
     it('returns final text and sends headers', async () => {
       const f = jest.spyOn(global, 'fetch' as any)
         .mockResolvedValueOnce(toolUse('sales_summary') as any)
         .mockResolvedValueOnce({ ok: true, json: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Total 1,234.500 JOD' }] }) } as any);
       const r = await adapter().answer('sales', tools(), 'en');
       expect(r.text).toBe('Total 1,234.500 JOD');
+      expect(r.fallback).toBeFalsy();
       const [url, init] = f.mock.calls[0] as any;
       expect(url).toBe('https://api.anthropic.com/v1/messages');
       expect(init.headers['x-api-key']).toBe('key');

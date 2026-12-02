@@ -9,12 +9,16 @@ import { LlmChatAdapter } from './llm-chat.adapter';
 import { ReportTools } from './report-tools';
 
 export const REPLIES = {
-  unlinked: 'This number is not linked. Open Settings → Chat assistant in Business Hub.',
-  linked: 'Linked. Ask me about sales, top items, stock or hours.',
-  linkFailed: 'That code did not work. Create a new code in Business Hub and try again.',
-  rateLimited: 'You have reached the hourly limit of questions. Please try again later.',
-  error: 'Sorry, I could not get that report right now.',
+  unlinked: { en: 'This number is not linked. Open Settings → Chat assistant in Business Hub.', ar: 'هذا الرقم غير مرتبط. افتح الإعدادات ← مساعد المحادثة في Business Hub.' },
+  linked: { en: 'Linked. Ask me about sales, top items, stock or hours.', ar: 'تم الربط. اسألني عن المبيعات أو الأصناف الأكثر مبيعًا أو المخزون أو ساعات العمل.' },
+  linkFailed: { en: 'That code did not work. Create a new code in Business Hub and try again.', ar: 'لم يعمل هذا الرمز. أنشئ رمزًا جديدًا في Business Hub وحاول مرة أخرى.' },
+  rateLimited: { en: 'You have reached the hourly limit of questions. Please try again later.', ar: 'لقد بلغت الحد الأقصى للأسئلة في الساعة. يرجى المحاولة لاحقًا.' },
+  error: { en: 'Sorry, I could not get that report right now.', ar: 'عذرًا، تعذّر الحصول على هذا التقرير الآن.' },
 };
+type Lang = 'en' | 'ar';
+type Say = (key: keyof typeof REPLIES) => Promise<boolean>;
+// Arabic script anywhere in the message => Arabic replies.
+const langOf = (text: string): Lang => (/[\u0600-\u06FF]/.test(text) ? 'ar' : 'en');
 
 const MINUTE = 60_000;
 const QUESTIONS_PER_HOUR = 60;
@@ -68,24 +72,26 @@ export class ChatAgentService {
         return false;
       }
     };
+    const lang = langOf(msg.text);
+    const say: Say = (key) => reply(REPLIES[key][lang]);
     try {
       const text = msg.text.trim().slice(0, MAX_TEXT);
       const code = text.match(LINK_SHAPE)?.[1];
-      if (code) return await this.link(msg, channel, code, ip, reply);
+      if (code) return await this.link(msg, channel, code, ip, say);
       const who = await this.links.resolve(msg.channel, msg.senderId);
       if (!who) {
-        if (this.hit(`unlinked:${msg.channel}:${msg.senderId}`, 1, MINUTE)) await reply(REPLIES.unlinked);
+        if (this.hit(`unlinked:${msg.channel}:${msg.senderId}`, 1, MINUTE)) await say('unlinked');
         return;
       }
-      await this.serial(who.user.id, () => runWithTenant(who.tenantId, () => this.answer(msg, text, reply), who.user));
+      await this.serial(who.user.id, () => runWithTenant(who.tenantId, () => this.answer(msg, text, lang, reply, say), who.user));
     } catch (e) {
       this.log.error(`chat message failed: ${(e as Error).message}`);
-      if (!replied) await reply(REPLIES.error);
+      if (!replied) await say('error');
     }
   }
 
   // Every failure (throttled, wrong, expired, used, refused, error) gets the same reply.
-  private async link(msg: InboundMessage, channel: ChatChannel, code: string, ip: string, reply: Reply) {
+  private async link(msg: InboundMessage, channel: ChatChannel, code: string, ip: string, say: Say) {
     const bySender = this.hit(`link:${msg.channel}:${msg.senderId}`, LINK_PER_SENDER, LINK_WINDOW);
     const byIp = channel.signed || this.hit(`link-ip:${msg.channel}:${ip}`, LINK_PER_IP, LINK_WINDOW);
     let ok = false;
@@ -95,11 +101,11 @@ export class ChatAgentService {
         return false;
       });
     }
-    await reply(ok ? REPLIES.linked : REPLIES.linkFailed);
+    await say(ok ? 'linked' : 'linkFailed');
   }
 
   // Runs inside the linked owner's tenant context, serialized per owner.
-  private async answer(msg: InboundMessage, question: string, reply: Reply) {
+  private async answer(msg: InboundMessage, question: string, lang: Lang, reply: Reply, say: Say) {
     const user = currentUser()!;
     const toolsCalled: { name: string; args: Record<string, unknown> }[] = [];
     const record = (outcome: string) =>
@@ -108,17 +114,17 @@ export class ChatAgentService {
       where: { action: 'chat.question', actorId: user.id, outcome: { in: ['SUCCESS', 'FAILURE'] }, createdAt: { gte: new Date(Date.now() - 60 * MINUTE) } },
     });
     if (asked >= QUESTIONS_PER_HOUR) {
-      await reply(REPLIES.rateLimited);
+      await say('rateLimited');
       await record('DENIED');
       return;
     }
-    let text = REPLIES.error;
+    let text = REPLIES.error[lang];
     let outcome = 'FAILURE';
     try {
       const tools = this.tools.list().map((t) => ({ ...t, run: (args: Record<string, unknown>) => (toolsCalled.push({ name: t.name, args }), t.run(args)) }));
-      const lang = /[\u0600-\u06FF]/.test(question) ? 'ar' : 'en';
-      text = (await this.llm.answer(question, tools, lang, (p) => this.tools.resolveRange(p))).text;
-      outcome = 'SUCCESS';
+      const r = await this.llm.answer(question, tools, lang, (p) => this.tools.resolveRange(p));
+      text = r.text;
+      outcome = r.fallback ? 'FAILURE' : 'SUCCESS'; // the model was unreachable or broken: still reply, but do not record success
     } catch (e) {
       this.log.error(`chat answer failed: ${(e as Error).message}`);
     }

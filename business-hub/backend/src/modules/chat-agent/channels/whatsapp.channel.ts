@@ -50,6 +50,7 @@ export class WhatsAppChannel implements ChatChannel {
     const id = this.config.get<string>('WHATSAPP_PHONE_NUMBER_ID');
     const res = await fetch(`https://graph.facebook.com/v21.0/${id}/messages`, {
       method: 'POST',
+      signal: AbortSignal.timeout(10_000), // a hung Graph call must not stall the owner's serialized queue
       headers: {
         Authorization: `Bearer ${this.config.get<string>('WHATSAPP_ACCESS_TOKEN')}`,
         'Content-Type': 'application/json',

@@ -66,7 +66,9 @@ describe('WhatsAppChannel', () => {
     const f = jest.fn().mockResolvedValue({ ok: true, status: 200 });
     (global as any).fetch = f;
     await make().send('962791234567', 'yo');
+    expect(f.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal); // a hung Graph call must not stall the owner's queue
     expect(f).toHaveBeenCalledWith('https://graph.facebook.com/v21.0/555/messages', {
+      signal: expect.anything(),
       method: 'POST',
       headers: { Authorization: 'Bearer tok', 'Content-Type': 'application/json' },
       body: JSON.stringify({ messaging_product: 'whatsapp', to: '962791234567', type: 'text', text: { body: 'yo' } }),
