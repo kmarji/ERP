@@ -36,6 +36,11 @@ describe('chat adapters', () => {
       await stub.answer('ساعات العمل', t, 'ar');
       expect(t[4].run).toHaveBeenCalled();
     });
+    it('uses an injected range resolver', async () => {
+      const t = tools();
+      await stub.answer('sales this week', t, 'en', async () => ({ from: '2026-11-29', to: '2026-12-05' }));
+      expect(t[0].run).toHaveBeenCalledWith({ from: '2026-11-29', to: '2026-12-05' });
+    });
     it('falls back to capability list', async () => {
       const r = await stub.answer('tell me a joke', tools(), 'en');
       expect(r.text).toContain('sales');
@@ -61,6 +66,19 @@ describe('chat adapters', () => {
       const r = await adapter().answer('sales', tools(), 'en');
       expect(f).toHaveBeenCalledTimes(4);
       expect(r.text).toContain('sales');
+    });
+
+    it('falls back on network error and on 500 without leaking the key', async () => {
+      jest.spyOn(global, 'fetch' as any).mockRejectedValue(new Error('boom key'));
+      expect((await adapter().answer('sales', tools(), 'en')).text).toContain('sales');
+      jest.spyOn(global, 'fetch' as any).mockResolvedValue({ ok: false, status: 500, json: async () => ({}) } as any);
+      expect((await adapter().answer('sales', tools(), 'en')).text).toContain('sales');
+    });
+
+    it('passes a timeout signal', async () => {
+      const f = jest.spyOn(global, 'fetch' as any).mockResolvedValue({ ok: true, json: async () => ({ content: [{ type: 'text', text: 'hi' }] }) } as any);
+      await adapter().answer('x', tools(), 'en');
+      expect((f.mock.calls[0] as any)[1].signal).toBeDefined();
     });
 
     it('returns final text and sends headers', async () => {

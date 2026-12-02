@@ -4,7 +4,10 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { ammanToday, dateOnly } from '../../common/time';
 import { InventoryService } from '../inventory/inventory.service';
 import { PosReportsService } from '../pos/pos-reports.service';
+import { weekBounds } from '../workforce/common';
+import { COUNTED_SHIFTS } from '../workforce/over-hours.service';
 import { SchedulesService } from '../workforce/schedules.service';
+import { WeekService } from '../workforce/week.service';
 
 export interface ToolDef {
   name: string;
@@ -19,12 +22,11 @@ const DAY = 86_400_000;
 const iso = (dt: Date) => dt.toISOString().slice(0, 10);
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
-// ponytail: week starts Monday (the tenant default); resolveRange is sync so it does not read the tenant setting.
-export function resolveRange(phrase: string, now: Date = new Date()): { from: string; to: string } | null {
+export function resolveRange(phrase: string, now: Date = new Date(), weekStartsOn = 1): { from: string; to: string } | null {
   const p = phrase.trim().toLowerCase();
   const today = ammanToday(now);
   const one = (dt: Date) => ({ from: iso(dt), to: iso(dt) });
-  const monday = new Date(today.getTime() - ((today.getUTCDay() + 6) % 7) * DAY);
+  const monday = weekBounds(today, weekStartsOn).start; // start of the tenant's week
   const month = (offset: number) => {
     const y = today.getUTCFullYear(), m = today.getUTCMonth() + offset;
     return { from: iso(new Date(Date.UTC(y, m, 1))), to: iso(new Date(Date.UTC(y, m + 1, 0))) };
@@ -59,9 +61,10 @@ export class ReportTools {
     private readonly inventory: InventoryService,
     private readonly schedules: SchedulesService,
     private readonly prisma: PrismaService,
+    private readonly weeks: WeekService,
   ) {}
 
-  resolveRange(phrase: string) { return resolveRange(phrase); }
+  async resolveRange(phrase: string) { return resolveRange(phrase, new Date(), await this.weeks.startsOn()); }
 
   private sales(a: Record<string, unknown>) {
     const r = dates(a);
@@ -92,30 +95,47 @@ export class ReportTools {
       {
         name: 'stock_levels', description: 'Stock on hand per product, lowest first (max 25). lowOnly limits to products at or below their minimum.', params: { lowOnly: 'boolean' },
         run: async (a) => {
-          const [bal, rules] = await Promise.all([this.inventory.stock({}), this.prisma.db.replenishmentRule.findMany({ where: { active: true } })]);
-          const products = await this.prisma.db.product.findMany({ where: { id: { in: [...new Set(bal.map((b) => b.productId))] } } });
-          const rows = products.map((p) => {
-            const q = bal.filter((b) => b.productId === p.id).reduce((s, b) => s.plus(d(b.qtyBase as any)), d(0));
-            const mine = rules.filter((r) => r.productId === p.id);
-            const min = mine.length ? mine.reduce((s, r) => s.plus(d(r.minQtyBase as any)), d(0)) : null;
-            return { q, min, row: { product: p.name, unit: p.baseUnit, qty: q.toString(), ...(min ? { minQty: min.toString() } : {}) } };
-          });
-          return rows
-            .filter((r) => !a.lowOnly || (r.min && r.q.lte(r.min)))
+          const rules = await this.prisma.db.replenishmentRule.findMany({ where: { active: true } });
+          const low = !!a.lowOnly;
+          // lowOnly: par rules are per (product, location); read exactly those balances (inventory.stock is capped at 1000 rows).
+          const bal = low
+            ? rules.length ? await this.prisma.db.stockBalance.findMany({ where: { OR: rules.map((r) => ({ productId: r.productId, locationId: r.locationId })) } }) : []
+            : await this.inventory.stock({});
+          const products = await this.prisma.db.product.findMany({ where: { id: { in: [...new Set([...bal.map((b) => b.productId), ...rules.map((r) => r.productId)])] } } });
+          const name = new Map(products.map((p) => [p.id, p]));
+          if (low) {
+            const locs = new Map((await this.prisma.db.stockLocation.findMany({ where: { id: { in: [...new Set(rules.map((r) => r.locationId))] } } })).map((l) => [l.id, l.name]));
+            return rules
+              .map((r) => {
+                const q = d(bal.find((b) => b.productId === r.productId && b.locationId === r.locationId)?.qtyBase as any);
+                return { q, min: d(r.minQtyBase as any), row: { product: name.get(r.productId)?.name ?? r.productId, unit: name.get(r.productId)?.baseUnit ?? '', location: locs.get(r.locationId) ?? r.locationId, qty: q.toString(), minQty: d(r.minQtyBase as any).toString() } };
+              })
+              .filter((r) => r.q.lte(r.min))
+              .sort((x, y) => x.q.comparedTo(y.q))
+              .slice(0, 25)
+              .map((r) => r.row);
+          }
+          return products
+            .map((p) => {
+              const q = bal.filter((b) => b.productId === p.id).reduce((s, b) => s.plus(d(b.qtyBase as any)), d(0));
+              const mine = rules.filter((r) => r.productId === p.id);
+              const min = mine.length ? mine.reduce((s, r) => s.plus(d(r.minQtyBase as any)), d(0)) : null;
+              return { q, row: { product: p.name, unit: p.baseUnit, qty: q.toString(), ...(min ? { minQty: min.toString() } : {}) } };
+            })
             .sort((x, y) => x.q.comparedTo(y.q))
             .slice(0, 25)
             .map((r) => r.row);
         },
       },
       {
-        name: 'labour_hours', description: 'Scheduled labour minutes and expected overtime totals for a date range. Totals only; no cost.', params: { from: 'date', to: 'date' },
+        name: 'labour_hours', description: 'Scheduled labour minutes and distinct employee count for exactly the date range. Totals only; no cost.', params: { from: 'date', to: 'date' },
         run: async (a) => {
+          // Exact requested days, from the same counted shifts as SchedulesService.summary. Overtime is weekly, so it is not reported for an arbitrary range.
           const r = dates(a);
-          const rows = await this.schedules.summary(r.fromStr, r.toStr);
+          const shifts = await this.prisma.db.shiftSchedule.findMany({ where: { status: { in: COUNTED_SHIFTS }, date: { gte: dateOnly(r.fromStr), lte: dateOnly(r.toStr) } } });
           return {
-            employees: new Set(rows.map((x) => x.employeeId)).size,
-            scheduledMinutes: rows.reduce((s, x) => s + x.minutes, 0),
-            expectedOvertimeMinutes: rows.reduce((s, x) => s + x.expectedOvertimeMinutes, 0),
+            employees: new Set(shifts.map((x) => x.employeeId)).size,
+            scheduledMinutes: shifts.reduce((s, x) => s + Math.round((x.endAt.getTime() - x.startAt.getTime()) / 60_000), 0),
           };
         },
       },
