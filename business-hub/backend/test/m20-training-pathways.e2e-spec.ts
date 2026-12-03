@@ -110,6 +110,13 @@ describe('M20 training pathways: probation and progression', () => {
     expect(d).toMatchObject({ decision: 'OVERRIDDEN', reason: 'Strong on the floor' });
   });
 
+  it('nobody decides their own readiness review', async () => {
+    const hrUser = (await prisma.raw.user.findFirstOrThrow({ where: { tenantId: T.tenantId, email: `hr@${T.slug}.test` } })).id;
+    const e = await prisma.raw.employee.create({ data: { tenantId: T.tenantId, number: 'EMP-hrself', legalEntityId: T.legalEntityId, userId: hrUser, name: 'hrself', phone: '0790000000', status: 'ACTIVE', hireDate: new Date(), probationMonths: 3, positionId: barista } });
+    const review = await prisma.raw.readinessReview.create({ data: { tenantId: T.tenantId, employeeId: e.id, stage: 'PROBATION', required: 1, met: 1, state: 'READY' } });
+    await post(`/ops/readiness/${review.id}/decide`, hr.token, { decision: 'APPROVED' }).expect(403);
+  });
+
   it('progression rule reaches tenured staff only and readiness points at the target position', async () => {
     await post('/ops/training-rules', hr.token, { positionId: barista, itemCode: item.code, stage: 'PROGRESSION', targetPositionId: lead, dueDays: 30 }).expect(201);
     const tenured = (await prisma.raw.employee.findFirstOrThrow({ where: { tenantId: T.tenantId, name: 'tenured' } }));

@@ -3,6 +3,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { currentTenantId, RequestUser } from '../../common/tenancy/tenant-context';
 import { AuditService } from '../audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.module';
+import { ownDutyRule } from '../audit/owner-override';
 import { MANAGERS } from '../workforce/common';
 import { inProbation, probationEnd } from './training-stage';
 
@@ -72,6 +73,8 @@ export class ReadinessService {
     const r = await this.prisma.db.readinessReview.findFirst({ where: { id } });
     if (!r) throw new NotFoundException('Review not found');
     if (r.state === 'DECIDED') throw new ConflictException('Already decided');
+    const emp = await this.prisma.db.employee.findFirst({ where: { id: r.employeeId } });
+    await ownDutyRule(emp?.userId === user.id, user, this.audit, 'ReadinessReview', id, 'You cannot decide your own readiness review');
     const reason = input.reason?.trim();
     const override = input.decision === 'APPROVED' && r.state !== 'READY';
     if ((override || input.decision === 'DECLINED') && !reason) throw new BadRequestException(override ? 'Approving before all training is passed is an override: give a reason' : 'Give a reason for declining');
