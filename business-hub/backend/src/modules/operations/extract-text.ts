@@ -10,11 +10,12 @@ export async function extractText(filename: string, mimeType: string, data: Buff
     if (/^text\//.test(mimeType) || ['txt', 'md', 'csv'].includes(ext)) return data.toString('utf8');
     if (ext === 'pdf' || mimeType === 'application/pdf') {
       const pdf = require('pdf-parse/lib/pdf-parse.js'); // the package root runs a debug read on import
-      return (await pdf(data)).text as string;
+      return (await pdf(data, { max: 100 })).text as string;
     }
     if (['docx', 'pptx', 'xlsx'].includes(ext)) {
+      let budget = 20_000_000; // total uncompressed bytes we agree to inflate (zip-bomb guard; sizes are read from the zip header before inflating)
       const want = { docx: /^word\/document\.xml$/, pptx: /^ppt\/slides\/slide\d+\.xml$/, xlsx: /^xl\/(sharedStrings|worksheets\/sheet\d+)\.xml$/ }[ext as 'docx'];
-      const files = unzipSync(new Uint8Array(data), { filter: (f) => want.test(f.name) });
+      const files = unzipSync(new Uint8Array(data), { filter: (f) => want.test(f.name) && (budget -= f.originalSize) >= 0 });
       return Object.keys(files).sort().map((k) => xmlText(strFromU8(files[k]))).join('\n').replace(/[ \t]+/g, ' ');
     }
   } catch { /* unreadable or corrupt file: treated as no text */ }
