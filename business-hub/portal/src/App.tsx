@@ -4,6 +4,7 @@ import { Button, Card, Empty, ErrorBox, Field, Input, Select, StatusBadge, Table
 import { ApiError, api, auth, download } from './api';
 import { addDays, formatDate, formatJOD, formatTime, ymd } from './format';
 import Letter from './Letter';
+import Team from './Team';
 import { Learning, Notifications, Safety, Tasks } from './Ops';
 import { flush, queue } from './offline';
 import { locate, position } from './location';
@@ -72,11 +73,14 @@ function Portal({ onLogout }: { onLogout: () => void }) {
     const none = (profile.error as ApiError).status === 404;
     return <Shell name="" onLogout={onLogout}><Card><Empty>{none ? 'Your login is not linked to an employee record. Ask HR to link your account.' : (profile.error as Error).message}</Empty></Card></Shell>;
   }
-  const tabs = ['Home', 'Leave', 'Tasks', 'Training', 'Safety', 'Notifications', 'Letters', 'Payslips', 'Team'];
+  // Manager tools show for manager roles, or for anyone with direct reports (leave approvals).
+  const me = useQuery({ queryKey: ['auth-me'], queryFn: () => api<any>('/auth/me') });
+  const manager = !!me.data?.roles?.some((r: { key: string }) => ['OWNER', 'HR', 'BRANCH_MANAGER'].includes(r.key));
+  const tabs = ['Home', 'Leave', 'Tasks', 'Training', 'Safety', 'Notifications', 'Letters', 'Payslips', ...(manager || profile.data?.isManager ? ['Team'] : [])];
   return (
     <Shell name={profile.data ? `${profile.data.name} · ${profile.data.number}` : ''} onLogout={onLogout}>
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
-      {tab === 'Home' ? <Home /> : tab === 'Leave' ? <Leave /> : tab === 'Tasks' ? <Tasks /> : tab === 'Training' ? <Learning /> : tab === 'Safety' ? <Safety /> : tab === 'Notifications' ? <Notifications /> : tab === 'Letters' ? <Letters /> : tab === 'Payslips' ? <Payslips /> : <Team />}
+      {tab === 'Home' ? <Home /> : tab === 'Leave' ? <Leave /> : tab === 'Tasks' ? <Tasks /> : tab === 'Training' ? <Learning /> : tab === 'Safety' ? <Safety /> : tab === 'Notifications' ? <Notifications /> : tab === 'Letters' ? <Letters /> : tab === 'Payslips' ? <Payslips /> : <Team manager={manager} leave={<TeamLeave />} />}
     </Shell>
   );
 }
@@ -255,7 +259,7 @@ function Payslips() {
 }
 
 // Only for people who have direct reports: approve or reject their leave.
-function Team() {
+function TeamLeave() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['team-leave'], queryFn: () => api<any[]>('/me/team/leave') });
   const decide = useMutation({ mutationFn: (x: { id: string; approve: boolean }) => api(`/me/team/leave/${x.id}/decide`, { body: { approve: x.approve } }), onSuccess: () => qc.invalidateQueries({ queryKey: ['team-leave'] }) });
