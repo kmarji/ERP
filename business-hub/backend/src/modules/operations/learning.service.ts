@@ -11,6 +11,7 @@ import { DocumentsService } from '../documents/documents.module';
 import { NotificationsService } from '../notifications/notifications.module';
 import { employeeOf, MANAGERS, primaryBranch } from '../workforce/common';
 import { QuestionGenAdapter } from './question-gen';
+import { extractText } from './extract-text';
 
 const OPEN = ['ASSIGNED', 'IN_PROGRESS', 'EXAM_PENDING'] as const;
 const shuffle = <T>(a: T[]) => a.map((v) => [Math.random(), v] as const).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
@@ -84,13 +85,13 @@ export class LearningService {
     this.companyWide(user);
     const item = await this.prisma.db.libraryItem.findFirst({ where: { code: itemCode, active: true } });
     if (!item) throw new NotFoundException('No active item with that code');
-    // Text can only be read from the written material and plain-text attachments; PDFs, Office files and videos are not parsed.
+    // Text is read from the written material plus PDF, Word, PowerPoint, Excel and text attachments; videos and images are not read.
     let body = item.body;
     for (const a of (item.attachments as unknown as Attachment[]) ?? []) {
-      if (/^text\//.test(a.mimeType) || /\.(txt|md|csv)$/i.test(a.filename)) body += `\n${(await this.docs.read(a.id)).data.subarray(0, 200_000).toString('utf8')}`; // cap text read per attachment
+      body += `\n${(await extractText(a.filename, a.mimeType, (await this.docs.read(a.id)).data)).slice(0, 200_000)}`; // cap text read per attachment
     }
     const made = await this.gen.generate({ title: item.title, body, count });
-    if (!made.length) throw new BadRequestException('No questions could be generated: the written material is too short. Paste the key text of the PDF, slides or video into the material box (files and videos are not read), then try again.');
+    if (!made.length) throw new BadRequestException('No questions could be generated: the written material is too short. Paste the key text of the PDF, slides or video into the material box (videos and images are not read, and scanned PDFs have no text), then try again.');
     for (const q of made) this.checkQ(q);
     await this.prisma.db.questionBankItem.createMany({ data: made.map((q) => ({ tenantId: currentTenantId(), itemCode, text: q.text, options: q.options, correctIndex: q.correctIndex, source: this.gen.name, createdBy: user.id })) });
     await this.audit.record({ action: 'question_bank.generated', entityType: 'LibraryItem', entityId: item.id, after: { generator: this.gen.name, drafts: made.length } });
