@@ -7,6 +7,7 @@ import { CurrentUser, Roles } from '../auth/auth.decorators';
 import { MANAGERS } from '../workforce/common';
 import { ChecklistsService } from './checklists.service';
 import { LearningService } from './learning.service';
+import { ReadinessService } from './readiness.service';
 
 class ItemDto {
   @IsString() @MinLength(2) label!: string;
@@ -106,6 +107,13 @@ class RuleDto {
   @IsString() positionId!: string;
   @IsString() itemCode!: string;
   @IsOptional() @IsInt() @Min(1) @Max(365) dueDays?: number;
+  @IsOptional() @IsIn(['PROBATION', 'PROGRESSION', 'ALL']) stage?: string;
+  @IsOptional() @IsInt() @Min(1) @Max(100) passScore?: number;
+  @IsOptional() @IsString() targetPositionId?: string;
+}
+class ReadinessDecisionDto {
+  @IsIn(['APPROVED', 'DECLINED']) decision!: 'APPROVED' | 'DECLINED';
+  @IsOptional() @IsString() reason?: string;
 }
 class EvalDto {
   @IsString() employeeId!: string;
@@ -125,7 +133,7 @@ class ExamAnswerDto {
 @ApiBearerAuth()
 @Controller('ops')
 export class LearningController {
-  constructor(private readonly learning: LearningService) {}
+  constructor(private readonly learning: LearningService, private readonly ready: ReadinessService) {}
 
   @Roles(...MANAGERS) @Get('library') library(@Query('all') all?: string) { return this.learning.library(all === '1'); }
   @Roles(...MANAGERS) @Post('library') saveItem(@Body() dto: ItemBodyDto, @CurrentUser() u: RequestUser) { return this.learning.saveItem(dto, u); }
@@ -139,7 +147,9 @@ export class LearningController {
   @Roles(...MANAGERS) @Get('training-rules') rules() { return this.learning.rules(); }
   @Roles(...MANAGERS) @Post('training-rules') saveRule(@Body() dto: RuleDto, @CurrentUser() u: RequestUser) { return this.learning.saveRule(dto, u); }
   @Roles(...MANAGERS) @Post('training-rules/:id/stop') stopRule(@Param('id') id: string, @CurrentUser() u: RequestUser) { return this.learning.stopRule(id, u); }
-  @Roles(...MANAGERS) @Post('training-rules/apply') apply() { return this.learning.applyRules(); }
+  @Roles(...MANAGERS) @Post('training-rules/apply') apply() { return this.learning.applyRules().then(async (r) => { await this.ready.refresh(); return r; }); }
+  @Roles(...MANAGERS) @Get('readiness') readiness(@Query('stage') stage: string | undefined, @CurrentUser() u: RequestUser) { return this.ready.list(u, stage); }
+  @Roles('OWNER', 'HR') @Post('readiness/:id/decide') decideReadiness(@Param('id') id: string, @Body() dto: ReadinessDecisionDto, @CurrentUser() u: RequestUser) { return this.ready.decide(id, dto, u); }
   @Roles(...MANAGERS) @Post('evaluations') evaluate(@Body() dto: EvalDto, @CurrentUser() u: RequestUser) { return this.learning.evaluate(dto, u); }
   @Roles(...MANAGERS) @Get('evaluations') evaluations(@Query('employeeId') id: string, @CurrentUser() u: RequestUser) { return this.learning.evaluations(id, u); }
 }

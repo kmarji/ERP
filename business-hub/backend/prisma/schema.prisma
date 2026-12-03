@@ -2333,6 +2333,9 @@ model TrainingAssignment {
   bestScore     Int?
   source        String  @default("MANUAL") // MANUAL | AUTO
   assignedBy    String?
+  ruleId        String?
+  stage         String? // PROBATION | PROGRESSION when made by a stage rule
+  requiredScore Int? // the rule's pass score, snapshotted
 }
 
 model UserInvite {
@@ -2897,11 +2900,36 @@ model TrainingRule {
   tenantId   String
   positionId String
   itemCode   String
-  dueDays    Int     @default(30)
+  dueDays    Int?    @default(30) // PROBATION: null means the probation end date
   active     Boolean @default(true)
   createdBy  String
+  stage      String  @default("ALL") // PROBATION | PROGRESSION | ALL (legacy: everyone in the position)
+  passScore  Int? // overrides the library item's pass score for assignments made by this rule
+  targetPositionId String? // PROGRESSION: the position the pathway leads to
 
-  @@unique([tenantId, positionId, itemCode])
+  @@unique([tenantId, positionId, itemCode, stage])
+}
+
+// ALFRED's verdict on whether an employee has met the training requirements of a stage; management decides.
+model ReadinessReview {
+  id               String    @id @default(uuid())
+  tenantId         String
+  employeeId       String
+  stage            String // PROBATION | PROGRESSION
+  targetPositionId String    @default("") // '' for probation
+  required         Int
+  met              Int
+  state            String    @default("PENDING") // PENDING | READY | DECIDED
+  decision         String? // APPROVED | OVERRIDDEN | DECLINED
+  decidedBy        String?
+  decidedAt        DateTime?
+  reason           String?
+  notifiedReady    Boolean   @default(false)
+  notifiedDue      Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([tenantId, employeeId, stage, targetPositionId])
 }
 
 model ExamAttempt {

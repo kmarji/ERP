@@ -9,6 +9,7 @@ import { ReportsService } from './reports.service';
 import { AuditsService } from './audits.service';
 import { FoodSafetyService } from './food-safety.service';
 import { LearningService } from './learning.service';
+import { ReadinessService } from './readiness.service';
 import { OpenRouterQuestionGen, QuestionGenAdapter, StubQuestionGen } from './question-gen';
 import { ChecklistsService } from './checklists.service';
 import { LearningController, MyChecklistsController, MyLearningController, OperationsController } from './operations.controller';
@@ -17,6 +18,7 @@ import { LearningController, MyChecklistsController, MyLearningController, Opera
   providers: [
     ChecklistsService,
     LearningService,
+    ReadinessService,
     ActionsService,
     AuditsService,
     FoodSafetyService,
