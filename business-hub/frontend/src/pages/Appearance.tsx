@@ -57,7 +57,7 @@ export default function Appearance() {
                   <div className="h-3 w-1/2 rounded" style={{ background: t.swatch }} />
                 </div>
               </div>
-              <div className="flex items-center justify-between text-sm font-medium text-slate-800">{t.label}{cur.theme === t.id && <span className="text-xs text-brand-600">✓ Active</span>}</div>
+              <div className="flex items-center justify-between text-sm font-medium text-slate-800"><span>{t.label}{t.id === 'white' && <span className="ms-1 text-xs font-normal text-slate-400">light only</span>}</span>{cur.theme === t.id && <span className="text-xs text-brand-600">✓ Active</span>}</div>
             </button>
           ))}
         </div>

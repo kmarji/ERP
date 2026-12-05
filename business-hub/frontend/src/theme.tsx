@@ -1,14 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FONTS, SIZES, STYLES, THEMES } from './themes';
 
 const KEY = 'bh_theme';
 const LOOK = 'bh_look';
 const API = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+// Themes that are light by design (no dark variant); the person's light/dark choice is kept for other themes.
+const LIGHT_ONLY = ['white'];
+const wantsDark = () => { try { const t = localStorage.getItem(KEY); return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; } catch { return false; } };
 const isDark = () => document.documentElement.classList.contains('dark');
 
 // The saved choice wins; otherwise follow the system. index.html applies it before first paint to avoid a flash.
 export function ThemeButton({ className = '' }: { className?: string }) {
   const [dark, setDark] = useState(isDark());
+  const [, tick] = useState(0);
+  useEffect(() => { const f = () => { setDark(isDark()); tick((n) => n + 1); }; window.addEventListener('bh-look', f); return () => window.removeEventListener('bh-look', f); }, []);
+  if (LIGHT_ONLY.includes(document.documentElement.dataset.theme ?? '')) return null;
   const toggle = () => {
     const next = !dark;
     document.documentElement.classList.toggle('dark', next);
@@ -32,6 +38,8 @@ export function applyLook(l: Look) {
   d.font = ok(l.font, FONTS, 'sans');
   d.size = ok(l.size, SIZES, 'md');
   d.style = ok(l.style, STYLES, 'classic');
+  document.documentElement.classList.toggle('dark', !LIGHT_ONLY.includes(d.theme!) && wantsDark());
+  window.dispatchEvent(new Event('bh-look'));
   try { localStorage.setItem(LOOK, JSON.stringify({ theme: d.theme, font: d.font, size: d.size, style: d.style })); } catch { /* not cached */ }
 }
 
