@@ -27,7 +27,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
+        <h1 className="page-title text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
       </div>
       {actions}
@@ -106,9 +106,9 @@ export function Table({ head, children }: { head: string[]; children: ReactNode 
 
 export function Tabs({ tabs, value, onChange }: { tabs: string[]; value: string; onChange: (t: string) => void }) {
   return (
-    <div className="mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 [scrollbar-width:none]">
+    <div className="tabs mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 [scrollbar-width:none]">
       {tabs.map((t) => (
-        <button key={t} onClick={() => onChange(t)} className={`-mb-px whitespace-nowrap px-4 py-2 text-sm transition-colors ${value === t ? 'border-b-2 border-brand-600 font-medium text-brand-700' : 'border-b-2 border-transparent text-slate-500 hover:text-slate-800'}`}>
+        <button key={t} onClick={() => onChange(t)} className={`tab -mb-px whitespace-nowrap px-4 py-2 text-sm transition-colors ${value === t ? 'tab-on border-b-2 border-brand-600 font-medium text-brand-700' : 'border-b-2 border-transparent text-slate-500 hover:text-slate-800'}`}>
           {t}
         </button>
       ))}

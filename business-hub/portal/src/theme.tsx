@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FONTS, SIZES, THEMES } from './themes';
+import { FONTS, SIZES, STYLES, THEMES } from './themes';
 
 const KEY = 'bh_theme';
 const LOOK = 'bh_look';
@@ -24,14 +24,15 @@ export function ThemeButton({ className = '' }: { className?: string }) {
 
 // Look and feel (brand colours, font, text size) is chosen once per business (owner, Settings > Appearance)
 // and every app follows. Applied from the device cache before first paint (index.html), then refreshed here.
-export type Look = { theme?: string; font?: string; size?: string };
+export type Look = { theme?: string; font?: string; size?: string; style?: string };
 export function applyLook(l: Look) {
   const d = document.documentElement.dataset;
   const ok = (v: string | undefined, list: readonly { id: string }[], dflt: string) => (list.some((x) => x.id === v) ? v! : dflt);
   d.theme = ok(l.theme, THEMES, 'teal');
   d.font = ok(l.font, FONTS, 'sans');
   d.size = ok(l.size, SIZES, 'md');
-  try { localStorage.setItem(LOOK, JSON.stringify({ theme: d.theme, font: d.font, size: d.size })); } catch { /* not cached */ }
+  d.style = ok(l.style, STYLES, 'classic');
+  try { localStorage.setItem(LOOK, JSON.stringify({ theme: d.theme, font: d.font, size: d.size, style: d.style })); } catch { /* not cached */ }
 }
 
 const NOT_A_BUSINESS = new Set(['status', 'interview', 'track', 'login']);

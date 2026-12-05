@@ -19,14 +19,15 @@ class BootstrapDto {
 }
 
 // Keep in step with scripts/gen-themes.mjs (the apps carry the colours; the server only stores the choice).
-const THEME_IDS = ['teal', 'ocean', 'indigo', 'violet', 'rose', 'saffron', 'forest', 'graphite'];
+const THEME_IDS = ['teal', 'studio', 'ocean', 'indigo', 'violet', 'rose', 'saffron', 'forest', 'graphite'];
 class ThemeDto {
   @IsOptional() @IsIn(THEME_IDS) theme?: string;
-  @IsOptional() @IsIn(['sans', 'humanist', 'rounded', 'serif', 'mono']) font?: string;
+  @IsOptional() @IsIn(['sans', 'poppins', 'humanist', 'rounded', 'serif', 'mono']) font?: string;
   @IsOptional() @IsIn(['sm', 'md', 'lg', 'xl']) size?: string;
+  @IsOptional() @IsIn(['classic', 'studio']) style?: string;
 }
-const LOOK_KEYS = ['theme', 'font', 'size'] as const;
-const look = (settings: unknown) => ({ theme: 'teal', font: 'sans', size: 'md', ...Object.fromEntries(LOOK_KEYS.filter((k) => (settings as any)?.[k]).map((k) => [k, (settings as any)[k]])) });
+const LOOK_KEYS = ['theme', 'font', 'size', 'style'] as const;
+const look = (settings: unknown) => ({ theme: 'teal', font: 'sans', size: 'md', style: 'classic', ...Object.fromEntries(LOOK_KEYS.filter((k) => (settings as any)?.[k]).map((k) => [k, (settings as any)[k]])) });
 
 class LegalEntityDto {
   @IsString() name!: string;

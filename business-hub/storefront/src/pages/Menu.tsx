@@ -31,7 +31,7 @@ export default function Menu() {
       {menu.error && <p role="alert" className="rounded bg-red-50 p-3 text-red-800">{menu.error.message}</p>}
       {branch && !branch.acceptingOrders && <p role="status" className="mb-3 rounded bg-amber-100 p-3 text-amber-900">{t('Not accepting orders right now')}</p>}
 
-      <div role="tablist" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1">
+      <div role="tablist" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
         {[{ id: 'all', name: t('All'), nameAr: null }, ...(menu.data?.categories ?? [])].map((c) => (
           <button key={c.id} role="tab" aria-selected={cat === c.id} onClick={() => setCat(c.id)} className={`whitespace-nowrap rounded-full border px-4 py-1.5 text-sm transition-colors ${cat === c.id ? 'border-brand-700 bg-brand-700 text-white shadow-md' : 'border-slate-200 bg-white text-slate-700 shadow-sm'}`}>
             {pick(c.name, c.nameAr)}

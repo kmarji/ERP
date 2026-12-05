@@ -3,9 +3,9 @@ import { useState } from 'react';
 import { Card, ErrorBox } from '../components/ui';
 import { api } from '../lib/api';
 import { applyLook, Look } from '../theme';
-import { FONTS, SIZES, THEMES } from '../themes';
+import { FONTS, SIZES, STYLES, THEMES } from '../themes';
 
-const read = (): Required<Look> => { const d = document.documentElement.dataset; return { theme: d.theme ?? 'teal', font: d.font ?? 'sans', size: d.size ?? 'md' }; };
+const read = (): Required<Look> => { const d = document.documentElement.dataset; return { theme: d.theme ?? 'teal', font: d.font ?? 'sans', size: d.size ?? 'md', style: d.style ?? 'classic' }; };
 const pick = (on: boolean) => `rounded-xl border bg-white p-3 text-start transition hover:shadow-md ${on ? 'border-brand-600 ring-2 ring-brand-500/40' : 'border-slate-200'}`;
 
 // Owner sets the look once; the back office, POS, portal, storefront and careers pages all follow it.
@@ -20,6 +20,32 @@ export default function Appearance() {
     <div className="space-y-6">
       <ErrorBox error={save.error} />
       <p className="text-sm text-slate-500">These apply to every app for this business: back office, POS, employee portal, online store and careers. Each person still picks their own light or dark mode.</p>
+      <Card title="Presets">
+        <div className="grid gap-4 sm:grid-cols-2">
+          {[
+            { name: 'Studio', note: 'Violet, Poppins, pill buttons, big rounded panels, segmented tabs.', look: { theme: 'studio', font: 'poppins', style: 'studio' } },
+            { name: 'Classic', note: 'The original teal look with the standard font and square-ish corners.', look: { theme: 'teal', font: 'sans', style: 'classic' } },
+          ].map((p) => {
+            const on = Object.entries(p.look).every(([k, v]) => (cur as Record<string, string>)[k] === v);
+            return (
+              <button key={p.name} onClick={() => go(p.look)} disabled={save.isPending} aria-pressed={on} className={pick(on)}>
+                <div className="text-lg font-semibold text-slate-900">{p.name}{on && <span className="ms-2 text-xs font-normal text-brand-600">✓ Active</span>}</div>
+                <div className="mt-1 text-sm text-slate-600">{p.note}</div>
+              </button>
+            );
+          })}
+        </div>
+      </Card>
+      <Card title="Style">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          {STYLES.map((s) => (
+            <button key={s.id} onClick={() => go({ style: s.id })} disabled={save.isPending} aria-pressed={cur.style === s.id} className={pick(cur.style === s.id)}>
+              <div className={`mb-2 h-8 w-full bg-brand-600 ${s.id === 'studio' ? 'rounded-full' : 'rounded-md'}`} />
+              <div className="text-sm font-medium text-slate-800">{s.label}</div>
+            </button>
+          ))}
+        </div>
+      </Card>
       <Card title="Colour theme">
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           {THEMES.map((t) => (

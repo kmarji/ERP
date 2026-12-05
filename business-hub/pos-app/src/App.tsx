@@ -20,7 +20,7 @@ function Shell() {
   const { branch } = useSession();
   const nav = useNavigate();
   if (!auth.token()) return <Navigate to="/login" replace />;
-  const link = ({ isActive }: { isActive: boolean }) => `rounded-xl px-4 py-2 transition-colors ${isActive ? 'bg-white/20 font-semibold shadow-inner' : 'text-white/80 active:bg-white/10'}`;
+  const link = ({ isActive }: { isActive: boolean }) => `whitespace-nowrap rounded-xl px-3 py-2 transition-colors ${isActive ? 'bg-white/20 font-semibold shadow-inner' : 'text-white/80 active:bg-white/10'}`;
   return (
     <div className="flex h-full flex-col">
       <Banner />
@@ -37,7 +37,7 @@ function Shell() {
         <div className="flex gap-2">
           <ThemeButton className="min-h-12 rounded-xl border border-white/30 px-4 active:bg-white/10" />
           <button className="min-h-12 rounded-xl border border-white/30 px-4 active:bg-white/10" onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}>{lang === 'en' ? 'العربية' : 'English'}</button>
-          <button className="min-h-12 rounded-xl px-3 text-white/80 active:bg-white/10" onClick={() => { auth.clear(); nav('/login'); }}>{t('Sign out')}</button>
+          <button className="min-h-12 whitespace-nowrap rounded-xl px-3 text-white/80 active:bg-white/10" onClick={() => { auth.clear(); nav('/login'); }}>{t('Sign out')}</button>
         </div>
       </header>
       <main className="min-h-0 flex-1 overflow-auto"><Outlet /></main>
