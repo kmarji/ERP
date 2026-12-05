@@ -13,7 +13,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const { lang, setLang, t } = useI18n();
   return (
     <>
-      <header className="flex items-center justify-between bg-brand-900 px-4 py-3 text-white">
+      <header className="flex items-center justify-between bg-brand-800 px-4 py-3 text-white">
         <Link to="/" className="text-lg font-semibold">{t('Order online')}</Link>
         <span className="flex gap-2">
         <ThemeButton className="rounded border border-white/40 px-3 py-1 text-sm" />

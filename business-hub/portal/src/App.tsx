@@ -4,7 +4,7 @@ import { Button, Card, Empty, ErrorBox, Field, Input, Select, StatusBadge, Table
 import { ApiError, api, auth, download } from './api';
 import { addDays, formatDate, formatJOD, formatTime, ymd } from './format';
 import Letter from './Letter';
-import { syncBrand } from './theme';
+import { syncLook } from './theme';
 import Team from './Team';
 import { Learning, Notifications, Safety, Tasks } from './Ops';
 import { flush, queue } from './offline';
@@ -24,7 +24,7 @@ function Login({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState('');
   const login = useMutation({
     mutationFn: () => api<{ accessToken: string }>('/auth/login', { body: { tenant, email, password } }),
-    onSuccess: (r) => { auth.set(r.accessToken); localStorage.setItem(TENANT_KEY, tenant); syncBrand(tenant); onDone(); },
+    onSuccess: (r) => { auth.set(r.accessToken); localStorage.setItem(TENANT_KEY, tenant); syncLook(tenant); onDone(); },
   });
   if (code) return <SetPassword onBack={() => setCode(false)} />;
   return (

@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button, Card, ErrorBox, Field, Input } from '../components/ui';
 import { api, auth } from '../lib/api';
 import { useI18n } from '../lib/i18n';
-import { syncBrand } from '../theme';
+import { syncLook } from '../theme';
 
 export default function Login() {
   const nav = useNavigate();
@@ -17,7 +17,7 @@ export default function Login() {
     onSuccess: (r) => {
       auth.set(r.accessToken);
       localStorage.setItem('bh_tenant', tenant);
-      syncBrand(tenant);
+      syncLook(tenant);
       nav('/');
     },
   });

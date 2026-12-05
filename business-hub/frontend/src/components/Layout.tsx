@@ -35,7 +35,7 @@ export function Layout() {
   return (
     <div className="flex h-screen overflow-hidden">
       {menu && <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setMenu(false)} />}
-      <aside className={`fixed inset-y-0 start-0 z-40 w-64 shrink-0 overflow-y-auto bg-brand-900 text-white shadow-xl transition-transform lg:static lg:translate-x-0 ${menu ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full'}`}>
+      <aside className={`fixed inset-y-0 start-0 z-40 w-64 shrink-0 overflow-y-auto bg-brand-800 text-white shadow-xl transition-transform lg:static lg:translate-x-0 ${menu ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full'}`}>
         <div className="flex items-center gap-2.5 px-5 py-5">
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/15 text-sm font-bold ring-1 ring-white/20">A</span>
           <span className="text-lg font-semibold tracking-tight">ALFRED</span>
@@ -61,7 +61,7 @@ export function Layout() {
         </nav>
       </aside>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex shrink-0 items-center justify-end gap-3 border-b border-slate-200 bg-white px-4 py-2.5 text-sm sm:px-6">
+        <header className="flex shrink-0 items-center justify-end gap-3 border-b border-brand-100 bg-brand-50 px-4 py-2.5 text-sm sm:px-6">
           <button className="me-auto rounded-lg border border-slate-300 px-2.5 py-1 text-base lg:hidden" aria-label="Menu" onClick={() => setMenu(true)}>☰</button>
           <ThemeButton className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs transition-colors hover:bg-slate-50" />
           <button className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs transition-colors hover:bg-slate-50" onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}>

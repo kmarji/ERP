@@ -8,15 +8,15 @@
 /* Dark mode: remaps the palette the apps already use, so pages need no per-class dark: variants.
    Toggled by the "dark" class on <html> (see theme.tsx). */
 html.dark { color-scheme: dark; }
-html.dark body { background: #0b1220; color: #e2e8f0; }
-html.dark input, html.dark select, html.dark textarea { background-color: #0f1626; color: #e2e8f0; }
+html.dark body { background: rgb(var(--d-0)); color: #e2e8f0; }
+html.dark input, html.dark select, html.dark textarea { background-color: rgb(var(--d-2)); color: #e2e8f0; }
 html.dark ::placeholder { color: #64748b; }
-html.dark .bg-white { background-color: #111a2b; }
-html.dark .bg-slate-50 { background-color: #0f1626; }
-html.dark .bg-slate-100 { background-color: #182236; }
-html.dark .bg-slate-200 { background-color: #243049; }
-html.dark .bg-slate-300 { background-color: #334155; }
-html.dark .hover\:bg-slate-50:hover { background-color: #172033; }
+html.dark .bg-white { background-color: rgb(var(--d-1)); }
+html.dark .bg-slate-50 { background-color: rgb(var(--d-2)); }
+html.dark .bg-slate-100 { background-color: rgb(var(--d-3)); }
+html.dark .bg-slate-200 { background-color: rgb(var(--d-4)); }
+html.dark .bg-slate-300 { background-color: rgb(var(--d-5)); }
+html.dark .hover\:bg-slate-50:hover { background-color: rgb(var(--d-h)); }
 html.dark .bg-brand-50 { background-color: rgb(var(--brand-500) / .16); }
 html.dark .bg-brand-100 { background-color: rgb(var(--brand-500) / .26); }
 html.dark .text-slate-900, html.dark .text-slate-800 { color: #f1f5f9; }
@@ -24,9 +24,9 @@ html.dark .text-slate-700, html.dark .text-slate-600 { color: #cbd5e1; }
 html.dark .text-slate-500 { color: #94a3b8; }
 html.dark .text-slate-400 { color: #7c8aa0; }
 html.dark .text-brand-600, html.dark .text-brand-700, html.dark .text-brand-900 { color: rgb(var(--brand-300)); }
-html.dark .border-slate-100, html.dark .border-slate-200 { border-color: #1f2a40; }
-html.dark .border-slate-300 { border-color: #334155; }
-html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #1f2a40; }
+html.dark .border-slate-100, html.dark .border-slate-200 { border-color: rgb(var(--d-b)); }
+html.dark .border-slate-300 { border-color: rgb(var(--d-5)); }
+html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: rgb(var(--d-b)); }
 /* status colours: translucent tint + light text */
 html.dark .bg-emerald-50, html.dark .bg-emerald-100 { background-color: rgba(16, 185, 129, .16); }
 html.dark .text-emerald-700, html.dark .text-emerald-800, html.dark .text-emerald-900 { color: #6ee7b7; }

@@ -24,7 +24,7 @@ function Shell() {
   return (
     <div className="flex h-full flex-col">
       <Banner />
-      <header className="flex items-center justify-between gap-2 bg-brand-900 px-3 py-1 text-white">
+      <header className="flex items-center justify-between gap-2 bg-brand-800 px-3 py-1 text-white">
         <nav className="flex flex-wrap items-center gap-1 text-lg">
           <Link to="/" className="mr-2 font-semibold">{branch?.name ?? 'POS'}</Link>
           <NavLink to="/order" className={link}>{t('Order')}</NavLink>

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { THEMES } from './themes';
+import { FONTS, SIZES, THEMES } from './themes';
 
 const KEY = 'bh_theme';
-const BRAND = 'bh_brand';
+const LOOK = 'bh_look';
 const API = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
 const isDark = () => document.documentElement.classList.contains('dark');
 
@@ -22,12 +22,16 @@ export function ThemeButton({ className = '' }: { className?: string }) {
   );
 }
 
-// Brand colours are chosen once per business (owner, Settings > Appearance) and every app follows.
-// Applied from the device cache before first paint (index.html), then refreshed from the server here.
-export function applyBrand(id: string) {
-  if (!THEMES.some((t) => t.id === id)) id = 'teal';
-  document.documentElement.dataset.theme = id;
-  try { localStorage.setItem(BRAND, id); } catch { /* not cached */ }
+// Look and feel (brand colours, font, text size) is chosen once per business (owner, Settings > Appearance)
+// and every app follows. Applied from the device cache before first paint (index.html), then refreshed here.
+export type Look = { theme?: string; font?: string; size?: string };
+export function applyLook(l: Look) {
+  const d = document.documentElement.dataset;
+  const ok = (v: string | undefined, list: readonly { id: string }[], dflt: string) => (list.some((x) => x.id === v) ? v! : dflt);
+  d.theme = ok(l.theme, THEMES, 'teal');
+  d.font = ok(l.font, FONTS, 'sans');
+  d.size = ok(l.size, SIZES, 'md');
+  try { localStorage.setItem(LOOK, JSON.stringify({ theme: d.theme, font: d.font, size: d.size })); } catch { /* not cached */ }
 }
 
 const NOT_A_BUSINESS = new Set(['status', 'interview', 'track', 'login']);
@@ -37,9 +41,9 @@ function businessSlug(): string | undefined {
   try { return q ?? localStorage.getItem('bh_tenant') ?? localStorage.getItem('pos.tenant') ?? (seg && !NOT_A_BUSINESS.has(seg) ? seg : undefined) ?? import.meta.env.VITE_TENANT; } catch { return undefined; }
 }
 
-export function syncBrand(slug = businessSlug()) {
+export function syncLook(slug = businessSlug()) {
   if (!slug) return;
-  fetch(`${API}/theme/${encodeURIComponent(slug)}`).then((r) => (r.ok ? r.json() : null)).then((d) => d?.theme && applyBrand(d.theme)).catch(() => { /* offline: keep the cached theme */ });
+  fetch(`${API}/theme/${encodeURIComponent(slug)}`).then((r) => (r.ok ? r.json() : null)).then((d) => d && applyLook(d)).catch(() => { /* offline: keep the cached theme */ });
 }
 
-syncBrand();
+syncLook();

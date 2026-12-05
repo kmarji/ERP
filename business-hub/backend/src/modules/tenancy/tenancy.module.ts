@@ -21,8 +21,12 @@ class BootstrapDto {
 // Keep in step with scripts/gen-themes.mjs (the apps carry the colours; the server only stores the choice).
 const THEME_IDS = ['teal', 'ocean', 'indigo', 'violet', 'rose', 'saffron', 'forest', 'graphite'];
 class ThemeDto {
-  @IsIn(THEME_IDS) theme!: string;
+  @IsOptional() @IsIn(THEME_IDS) theme?: string;
+  @IsOptional() @IsIn(['sans', 'humanist', 'rounded', 'serif', 'mono']) font?: string;
+  @IsOptional() @IsIn(['sm', 'md', 'lg', 'xl']) size?: string;
 }
+const LOOK_KEYS = ['theme', 'font', 'size'] as const;
+const look = (settings: unknown) => ({ theme: 'teal', font: 'sans', size: 'md', ...Object.fromEntries(LOOK_KEYS.filter((k) => (settings as any)?.[k]).map((k) => [k, (settings as any)[k]])) });
 
 class LegalEntityDto {
   @IsString() name!: string;
@@ -89,17 +93,18 @@ class TenancyController {
   async theme(@Param('tenant') slug: string) {
     const t = await this.prisma.raw.tenant.findUnique({ where: { slug } });
     if (!t || !t.active) throw new NotFoundException('Not found');
-    return { theme: ((t.settings as Record<string, unknown>)?.theme as string) ?? 'teal' };
+    return look(t.settings);
   }
 
   @ApiBearerAuth() @Roles('OWNER') @Put('org/theme')
   async setTheme(@Body() dto: ThemeDto) {
     const id = currentTenantId();
     const t = await this.prisma.raw.tenant.findUniqueOrThrow({ where: { id } });
-    const before = (t.settings as Record<string, unknown>)?.theme ?? 'teal';
-    await this.prisma.raw.tenant.update({ where: { id }, data: { settings: { ...(t.settings as object), theme: dto.theme } } });
-    await this.audit.record({ action: 'tenant.theme_changed', entityType: 'Tenant', entityId: id, before: { theme: before }, after: dto });
-    return { theme: dto.theme };
+    const before = look(t.settings);
+    const after = { ...before, ...Object.fromEntries(Object.entries(dto).filter(([, v]) => v)) };
+    await this.prisma.raw.tenant.update({ where: { id }, data: { settings: { ...(t.settings as object), ...after } } });
+    await this.audit.record({ action: 'tenant.theme_changed', entityType: 'Tenant', entityId: id, before, after });
+    return after;
   }
 
   @ApiBearerAuth() @Get('org/legal-entities') legalEntities() {
