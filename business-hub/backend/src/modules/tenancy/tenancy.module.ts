@@ -19,7 +19,7 @@ class BootstrapDto {
 }
 
 // Keep in step with scripts/gen-themes.mjs (the apps carry the colours; the server only stores the choice).
-const THEME_IDS = ['teal', 'studio', 'ocean', 'indigo', 'violet', 'rose', 'saffron', 'forest', 'graphite'];
+const THEME_IDS = ['teal', 'white', 'studio', 'ocean', 'indigo', 'violet', 'rose', 'saffron', 'forest', 'graphite'];
 class ThemeDto {
   @IsOptional() @IsIn(THEME_IDS) theme?: string;
   @IsOptional() @IsIn(['sans', 'poppins', 'humanist', 'rounded', 'serif', 'mono']) font?: string;
