@@ -13,11 +13,11 @@ function Shell({ children }: { children: React.ReactNode }) {
   const { lang, setLang, t } = useI18n();
   return (
     <>
-      <header className="flex items-center justify-between bg-brand-800 px-4 py-3 text-white">
-        <Link to="/" className="text-lg font-semibold">{t('Order online')}</Link>
+      <header className="sticky top-0 z-10 flex items-center justify-between bg-brand-800 px-4 py-3 text-white shadow-md">
+        <Link to="/" className="flex items-center gap-2.5 text-lg font-semibold"><span className="grid h-8 w-8 place-items-center rounded-lg bg-white/15 text-sm font-bold ring-1 ring-white/20" aria-hidden>A</span>{t('Order online')}</Link>
         <span className="flex gap-2">
-        <ThemeButton className="rounded border border-white/40 px-3 py-1 text-sm" />
-        <button className="rounded border border-white/40 px-3 py-1 text-sm" onClick={() => setLang(lang === 'en' ? 'ar' : 'en')} aria-label="Switch language">
+        <ThemeButton className="rounded-lg border border-white/30 px-3 py-1 text-sm transition-colors hover:bg-white/10" />
+        <button className="rounded-lg border border-white/30 px-3 py-1 text-sm transition-colors hover:bg-white/10" onClick={() => setLang(lang === 'en' ? 'ar' : 'en')} aria-label="Switch language">
           {lang === 'en' ? 'العربية' : 'English'}
         </button>
         </span>

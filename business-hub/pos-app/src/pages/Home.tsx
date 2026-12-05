@@ -12,14 +12,14 @@ export default function Home() {
   const net = useNet();
   const shift = useQuery({ queryKey: ['shift', branch?.id], queryFn: () => api<any>(`/pos/shifts/current?branchId=${branch!.id}`), enabled: !!branch && net.online });
   const open = shift.data && shift.data.id;
-  const tile = 'flex min-h-32 flex-col items-center justify-center rounded-2xl bg-white p-4 text-xl font-semibold shadow active:bg-brand-50';
+  const tile = 'flex min-h-32 flex-col items-center justify-center rounded-3xl border border-slate-200 bg-white p-4 text-xl font-semibold shadow-sm transition active:scale-[.97] active:bg-brand-50';
   return (
     <div className="mx-auto max-w-4xl p-6">
-      <div className="mb-6 rounded-2xl bg-white p-4 text-lg">
+      <div className="mb-6 rounded-2xl border border-slate-200 border-s-4 border-s-brand-500 bg-white p-4 text-lg shadow-sm">
         {!net.online ? 'Offline: cash sales are queued and synced later.' : open ? <>{t('Shift')} open since {new Date(shift.data.openedAt).toLocaleTimeString('en-GB')} - float {fmt(shift.data.openingFloat)}</> : <>No open shift. <Link className="text-brand-600 underline" to="/shift">{t('Open shift')}</Link></>}
       </div>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-        <Link to="/order" className={`${tile} bg-brand-600 text-white`}>{t('New order')}</Link>
+        <Link to="/order" className={`${tile} !border-brand-600 !bg-brand-600 text-white shadow-lg`}>{t('New order')}</Link>
         <Link to="/orders" className={tile}>{t('Open orders')}</Link>
         <Link to="/shift" className={tile}>{t('Shift')}</Link>
         <Link to="/refund" className={tile}>{t('Refund')}</Link>

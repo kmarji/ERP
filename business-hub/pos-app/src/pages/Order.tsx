@@ -162,15 +162,15 @@ export default function OrderPage() {
         <Err error={menu.error} />
         <div className="grid flex-1 grid-cols-2 content-start gap-3 overflow-auto sm:grid-cols-3 xl:grid-cols-4">
           {items.map((i) => (
-            <button key={i.id} disabled={!i.available} onClick={() => setItem(i)} className="min-h-24 rounded-2xl border border-slate-300 bg-white p-3 text-left active:bg-brand-50 disabled:bg-slate-200 disabled:text-slate-400">
+            <button key={i.id} disabled={!i.available} onClick={() => setItem(i)} className="group flex min-h-28 flex-col justify-between rounded-2xl border border-slate-200 border-b-4 border-b-brand-500 bg-white p-3 text-start shadow-sm transition active:scale-[.97] active:bg-brand-50 disabled:border-b-slate-300 disabled:bg-slate-100 disabled:text-slate-400">
               <div className="text-lg font-semibold leading-tight">{nameOf(i)}</div>
-              <div className="mt-1 text-slate-600">{fmt(i.price)}{!i.available && ' - unavailable'}</div>
+              <div className="mt-2 font-semibold text-brand-700">{fmt(i.price)}{!i.available && ' - unavailable'}</div>
             </button>
           ))}
         </div>
       </section>
 
-      <aside className="flex min-h-0 w-full flex-col rounded-2xl bg-white p-3 shadow lg:w-96">
+      <aside className="flex min-h-0 w-full flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-md lg:w-96">
         <div className="mb-2 flex items-center justify-between text-lg">
           <b>{o ? o.number : t('New order')}</b>
           <span className="text-sm text-slate-500">{customer?.name ?? ''}</span>
@@ -178,7 +178,7 @@ export default function OrderPage() {
         <Err error={error} />
         <div className="flex-1 space-y-2 overflow-auto">
           {serverLines.map((l) => (
-            <div key={l.id} className="flex items-center justify-between rounded-xl border p-2">
+            <div key={l.id} className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-2">
               <div className="min-w-0">
                 <div className="truncate">{l.qty} x {nameOf(l)} {l.sentAt && <span className="text-xs text-emerald-600">sent</span>}</div>
                 <div className="text-xs text-slate-500">{(l.modifiers as any[]).map((m) => m.name).join(', ')}</div>
@@ -208,7 +208,7 @@ export default function OrderPage() {
           ))}
           {!serverLines.length && !cart.length && <p className="py-8 text-center text-slate-400">Tap an item to start</p>}
         </div>
-        <div className="my-2 space-y-1 border-t pt-2 text-lg">
+        <div className="my-2 space-y-1 border-t border-slate-200 pt-3 text-lg">
           {o && Number(o.discountTotal) > 0 && <div className="flex justify-between text-sm text-emerald-700"><span>{t('Discount')}</span><span>-{fmt(o.discountTotal)}</span></div>}
           <div className="flex justify-between text-2xl font-bold"><span>{t('Total')}</span><span>{fmt(num(o?.total) + cartTotal)}</span></div>
           <div className="flex justify-between text-sm text-slate-500"><span>{t('Includes tax')}</span><span>{fmt(num(o?.taxTotal) + cart.reduce((s, l) => s + (l.unitPrice * l.qty * l.taxRate) / (1 + l.taxRate), 0))}</span></div>

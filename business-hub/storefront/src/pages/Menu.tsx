@@ -27,13 +27,13 @@ export default function Menu() {
   return (
     <section>
       <Link to={`/${tenant}`} className="text-sm text-brand-700 underline">← {t('Back')}</Link>
-      <h1 className="mb-3 mt-1 text-xl font-semibold">{branch?.name}</h1>
+      <h1 className="mb-4 mt-1 text-2xl font-semibold tracking-tight">{branch?.name}</h1>
       {menu.error && <p role="alert" className="rounded bg-red-50 p-3 text-red-800">{menu.error.message}</p>}
       {branch && !branch.acceptingOrders && <p role="status" className="mb-3 rounded bg-amber-100 p-3 text-amber-900">{t('Not accepting orders right now')}</p>}
 
       <div role="tablist" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {[{ id: 'all', name: t('All'), nameAr: null }, ...(menu.data?.categories ?? [])].map((c) => (
-          <button key={c.id} role="tab" aria-selected={cat === c.id} onClick={() => setCat(c.id)} className={`whitespace-nowrap rounded-full border px-4 py-1.5 text-sm ${cat === c.id ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white'}`}>
+          <button key={c.id} role="tab" aria-selected={cat === c.id} onClick={() => setCat(c.id)} className={`whitespace-nowrap rounded-full border px-4 py-1.5 text-sm transition-colors ${cat === c.id ? 'border-brand-700 bg-brand-700 text-white shadow-md' : 'border-slate-200 bg-white text-slate-700 shadow-sm'}`}>
             {pick(c.name, c.nameAr)}
           </button>
         ))}
@@ -41,12 +41,12 @@ export default function Menu() {
 
       <ul className="grid gap-3">
         {items.map((i) => (
-          <li key={i.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
+          <li key={i.id} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md">
             <div className="min-w-0">
               <h2 className="font-medium">{pick(i.name, i.nameAr)}</h2>
-              <p className="text-sm text-slate-700">{money(i.price)}</p>
+              <p className="mt-0.5 font-semibold text-brand-700">{money(i.price)}</p>
             </div>
-            <button disabled={!branch?.acceptingOrders} onClick={() => setItem(i)} className="shrink-0 rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white disabled:bg-slate-400" aria-label={`${t('Add')} ${pick(i.name, i.nameAr)}`}>
+            <button disabled={!branch?.acceptingOrders} onClick={() => setItem(i)} className="shrink-0 rounded-full bg-brand-700 px-5 py-2 text-sm font-medium text-white shadow-sm transition active:scale-95 disabled:bg-slate-400" aria-label={`${t('Add')} ${pick(i.name, i.nameAr)}`}>
               {t('Add')}
             </button>
           </li>
@@ -54,8 +54,8 @@ export default function Menu() {
       </ul>
 
       {cart.count > 0 && (
-        <div className="fixed inset-x-0 bottom-0 border-t border-slate-200 bg-white p-3">
-          <button onClick={() => setOpen(true)} className="mx-auto flex w-full max-w-2xl items-center justify-between rounded-xl bg-brand-700 px-4 py-3 font-medium text-white">
+        <div className="fixed inset-x-0 bottom-0 border-t border-slate-200 bg-white/95 p-3 shadow-[0_-8px_24px_rgba(0,0,0,.08)] backdrop-blur">
+          <button onClick={() => setOpen(true)} className="mx-auto flex w-full max-w-2xl items-center justify-between rounded-2xl bg-brand-700 px-5 py-3.5 font-semibold text-white shadow-lg transition active:scale-[.98]">
             <span>{t('View cart')} ({cart.count})</span>
             <span>{money(cart.subtotal)}</span>
           </button>
@@ -86,7 +86,7 @@ export default function Menu() {
           <div className="mt-3 flex justify-between font-semibold"><span>{t('Subtotal')}</span><span>{money(cart.subtotal)}</span></div>
           {cart.tax > 0 && <div className="flex justify-between text-sm text-slate-600"><span>{t('Includes tax')}</span><span>{money(cart.tax)}</span></div>}
           {cart.subtotal < min && cart.lines.length > 0 && <p role="alert" className="mt-2 rounded bg-amber-100 p-2 text-sm text-amber-900">{t('Minimum order')}: {money(min)}</p>}
-          <button disabled={cart.lines.length === 0 || cart.subtotal < min} onClick={() => nav(`/${tenant}/b/${branchId}/checkout`)} className="mt-4 w-full rounded-xl bg-brand-700 py-3 font-medium text-white disabled:bg-slate-400">{t('Checkout')}</button>
+          <button disabled={cart.lines.length === 0 || cart.subtotal < min} onClick={() => nav(`/${tenant}/b/${branchId}/checkout`)} className="mt-4 w-full rounded-2xl bg-brand-700 py-3.5 font-semibold shadow-md text-white disabled:bg-slate-400">{t('Checkout')}</button>
         </Dialog>
       )}
     </section>
@@ -97,7 +97,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   const { t } = useI18n();
   return (
     <div className="fixed inset-0 z-20 flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-4 sm:rounded-2xl">
+      <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl">
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{title}</h2>
           <button onClick={onClose} className="rounded px-2 py-1 text-sm underline">{t('Close')}</button>
@@ -164,7 +164,7 @@ function ItemSheet({ item, onClose, onAdd }: { item: Item; onClose: () => void; 
       <button
         disabled={!valid}
         onClick={() => onAdd({ menuItemId: item.id, name: item.name, nameAr: item.nameAr, variantId, variantName: variant?.name, modifierIds: picked.map((m) => m.id), modifierNames: picked.map((m) => m.name), unitPrice: unit, taxRate: Number(item.taxRate ?? 0), qty })}
-        className="w-full rounded-xl bg-brand-700 py-3 font-medium text-white disabled:bg-slate-400"
+        className="w-full rounded-2xl bg-brand-700 py-3.5 font-semibold shadow-md text-white disabled:bg-slate-400"
       >
         {t('Add to cart')} · {money(unit * qty)}
       </button>

@@ -10,7 +10,7 @@ const Field = ({ label, children }: { label: string; children: React.ReactNode }
     {children}
   </label>
 );
-const input = 'w-full rounded-lg border border-slate-400 bg-white px-3 py-2 text-base';
+const input = 'w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base shadow-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/25';
 
 export default function Checkout() {
   const tenant = useTenant();
@@ -154,8 +154,8 @@ export default function Checkout() {
       </div>
 
       {belowMin && <p role="alert" className="mb-2 rounded bg-amber-100 p-2 text-sm text-amber-900">{t('Minimum order')}: {money(branch?.minOrder ?? 0)}</p>}
-      {error && <p role="alert" className="mb-2 rounded bg-red-50 p-3 text-red-800">{error}</p>}
-      <button type="submit" disabled={busy || belowMin || (method === 'CARD_ONLINE' && !token) || (fulfilment === 'DELIVERY' && !area)} className="w-full rounded-xl bg-brand-700 py-3 font-medium text-white disabled:bg-slate-400">
+      {error && <p role="alert" className="mb-2 rounded-xl border border-red-200 bg-red-50 p-3 text-red-800">{error}</p>}
+      <button type="submit" disabled={busy || belowMin || (method === 'CARD_ONLINE' && !token) || (fulfilment === 'DELIVERY' && !area)} className="w-full rounded-2xl bg-brand-700 py-3.5 font-semibold shadow-md transition active:scale-[.98] text-white disabled:bg-slate-400">
         {t('Place order')} · {money(total)}
       </button>
     </form>

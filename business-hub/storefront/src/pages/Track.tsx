@@ -25,18 +25,18 @@ export default function Track() {
   return (
     <section>
       {q.get('placed') && (
-        <div role="status" className="mb-4 rounded-xl bg-emerald-50 p-4 text-emerald-900">
+        <div role="status" className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">
           <h1 className="text-lg font-semibold">{t('Order received')}</h1>
           <p>{t('Tracking code')}: <strong className="select-all font-mono">{code}</strong></p>
         </div>
       )}
       {!q.get('placed') && <h1 className="mb-3 text-xl font-semibold">{t('Track an order')}</h1>}
-      {error && <p role="alert" className="rounded bg-red-50 p-3 text-red-800">{error.message}</p>}
+      {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-red-800">{error.message}</p>}
       {data && (
         <>
           <p className="mb-3 text-sm text-slate-700">#{data.orderNumber} · {money(data.total)}</p>
           {failed ? (
-            <p role="status" className="rounded bg-red-50 p-3 font-medium text-red-800">{t(data.status)}</p>
+            <p role="status" className="rounded-xl border border-red-200 bg-red-50 p-3 font-medium text-red-800">{t(data.status)}</p>
           ) : (
             <ol className="mb-4 space-y-2" aria-live="polite">
               {steps.map((s, i) => (

@@ -44,7 +44,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
 }
 
 export const Card = ({ title, children }: { title?: string; children: ReactNode }) => (
-  <section className="mb-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+  <section className="mb-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
     {title && <h2 className="mb-2 text-base font-semibold text-brand-900">{title}</h2>}
     {children}
   </section>
@@ -54,7 +54,7 @@ export const Err = ({ msg }: { msg: string | null }) => (msg ? <p role="alert" c
 
 export function Btn({ variant = 'primary', className = '', ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'ghost' | 'danger' }) {
   const v = { primary: 'bg-brand-600 text-white hover:bg-brand-700', ghost: 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50', danger: 'bg-red-600 text-white hover:bg-red-700' }[variant];
-  return <button {...p} className={`min-h-11 rounded-lg px-4 py-2 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 disabled:opacity-50 ${v} ${className}`} />;
+  return <button {...p} className={`min-h-11 rounded-xl px-5 py-2 text-sm font-medium shadow-sm transition active:scale-[.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 disabled:opacity-50 ${v} ${className}`} />;
 }
 
 export const Field = ({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) => (
@@ -65,7 +65,7 @@ export const Field = ({ label, children, hint }: { label: string; children: Reac
   </label>
 );
 
-export const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600';
+export const inputCls = 'w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base shadow-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/25';
 
 // Comma-separated tags, kept as a string while typing.
 export function Tags({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
@@ -77,11 +77,11 @@ export function Shell({ children }: { children: ReactNode }) {
   const { lang, setLang } = useLang();
   return (
     <div className="mx-auto min-h-screen max-w-2xl px-4 pb-16">
-      <header className="flex items-center justify-between py-4">
-        <span className="text-lg font-semibold text-brand-900">Careers</span>
+      <header className="mb-2 flex items-center justify-between border-b border-slate-200 py-4">
+        <span className="flex items-center gap-2.5 text-lg font-semibold text-brand-900"><span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-600 text-sm font-bold text-white shadow-sm" aria-hidden>A</span>Careers</span>
         <span className="flex gap-2">
-        <ThemeButton className="rounded border border-slate-300 px-3 py-1 text-sm" />
-        <button className="rounded border border-slate-300 px-3 py-1 text-sm" onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}>{lang === 'en' ? 'العربية' : 'English'}</button>
+        <ThemeButton className="rounded-lg border border-slate-300 px-3 py-1 text-sm transition-colors hover:bg-white" />
+        <button className="rounded-lg border border-slate-300 px-3 py-1 text-sm transition-colors hover:bg-white" onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}>{lang === 'en' ? 'العربية' : 'English'}</button>
         </span>
       </header>
       <main>{children}</main>

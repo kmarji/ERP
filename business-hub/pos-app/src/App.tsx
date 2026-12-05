@@ -20,13 +20,13 @@ function Shell() {
   const { branch } = useSession();
   const nav = useNavigate();
   if (!auth.token()) return <Navigate to="/login" replace />;
-  const link = ({ isActive }: { isActive: boolean }) => `rounded-lg px-3 py-2 ${isActive ? 'bg-brand-600' : ''}`;
+  const link = ({ isActive }: { isActive: boolean }) => `rounded-xl px-4 py-2 transition-colors ${isActive ? 'bg-white/20 font-semibold shadow-inner' : 'text-white/80 active:bg-white/10'}`;
   return (
     <div className="flex h-full flex-col">
       <Banner />
-      <header className="flex items-center justify-between gap-2 bg-brand-800 px-3 py-1 text-white">
+      <header className="flex items-center justify-between gap-2 bg-brand-800 px-3 py-1.5 text-white shadow-md">
         <nav className="flex flex-wrap items-center gap-1 text-lg">
-          <Link to="/" className="mr-2 font-semibold">{branch?.name ?? 'POS'}</Link>
+          <Link to="/" className="me-3 flex items-center gap-2 font-semibold"><span className="grid h-9 w-9 place-items-center rounded-xl bg-white/15 text-base font-bold ring-1 ring-white/20">A</span>{branch?.name ?? 'POS'}</Link>
           <NavLink to="/order" className={link}>{t('Order')}</NavLink>
           <NavLink to="/orders" className={link}>{t('Open orders')}</NavLink>
           <NavLink to="/shift" className={link}>{t('Shift')}</NavLink>
@@ -35,9 +35,9 @@ function Shell() {
           <NavLink to="/branch" className={link}>{t('Branch')}</NavLink>
         </nav>
         <div className="flex gap-2">
-          <ThemeButton className="min-h-12 rounded-lg border border-white/40 px-3" />
-          <button className="min-h-12 rounded-lg border border-white/40 px-3" onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}>{lang === 'en' ? 'العربية' : 'English'}</button>
-          <button className="min-h-12 rounded-lg px-3 underline" onClick={() => { auth.clear(); nav('/login'); }}>{t('Sign out')}</button>
+          <ThemeButton className="min-h-12 rounded-xl border border-white/30 px-4 active:bg-white/10" />
+          <button className="min-h-12 rounded-xl border border-white/30 px-4 active:bg-white/10" onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}>{lang === 'en' ? 'العربية' : 'English'}</button>
+          <button className="min-h-12 rounded-xl px-3 text-white/80 active:bg-white/10" onClick={() => { auth.clear(); nav('/login'); }}>{t('Sign out')}</button>
         </div>
       </header>
       <main className="min-h-0 flex-1 overflow-auto"><Outlet /></main>

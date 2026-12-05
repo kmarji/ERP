@@ -28,8 +28,8 @@ function Login({ onDone }: { onDone: () => void }) {
   });
   if (code) return <SetPassword onBack={() => setCode(false)} />;
   return (
-    <div className="flex min-h-screen items-center justify-center bg-brand-50 p-6">
-      <Card className="w-full max-w-sm">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-brand-50 via-white to-brand-100 p-6">
+      <Card className="w-full max-w-sm shadow-xl">
         <h1 className="mb-1 text-xl font-semibold text-brand-900">Employee portal · بوابة الموظف</h1>
         <p className="mb-5 text-sm text-slate-500">Sign in · تسجيل الدخول</p>
         <form onSubmit={(e: FormEvent) => { e.preventDefault(); login.mutate(); }} className="space-y-3">
@@ -50,8 +50,8 @@ function SetPassword({ onBack }: { onBack: () => void }) {
   const [f, setF] = useState({ token: '', password: '' });
   const go = useMutation({ mutationFn: () => api('/auth/accept-invite', { body: f }) });
   return (
-    <div className="flex min-h-screen items-center justify-center bg-brand-50 p-6">
-      <Card className="w-full max-w-sm">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-brand-50 via-white to-brand-100 p-6">
+      <Card className="w-full max-w-sm shadow-xl">
         <h1 className="mb-4 text-xl font-semibold text-brand-900">Set your password · كلمة المرور</h1>
         {go.isSuccess ? <><p className="mb-3 text-sm text-emerald-700">Password set. You can sign in now.</p><Button onClick={onBack}>Sign in</Button></> : (
           <form onSubmit={(e: FormEvent) => { e.preventDefault(); go.mutate(); }} className="space-y-3">
@@ -70,12 +70,12 @@ function SetPassword({ onBack }: { onBack: () => void }) {
 function Portal({ onLogout }: { onLogout: () => void }) {
   const profile = useQuery({ queryKey: ['profile'], queryFn: () => api<any>('/me/profile') });
   const [tab, setTab] = useState('Home');
+  const me = useQuery({ queryKey: ['auth-me'], queryFn: () => api<any>('/auth/me') });
   if (profile.error) {
     const none = (profile.error as ApiError).status === 404;
     return <Shell name="" onLogout={onLogout}><Card><Empty>{none ? 'Your login is not linked to an employee record. Ask HR to link your account.' : (profile.error as Error).message}</Empty></Card></Shell>;
   }
   // Manager tools show for manager roles, or for anyone with direct reports (leave approvals).
-  const me = useQuery({ queryKey: ['auth-me'], queryFn: () => api<any>('/auth/me') });
   const manager = !!me.data?.roles?.some((r: { key: string }) => ['OWNER', 'HR', 'BRANCH_MANAGER'].includes(r.key));
   const tabs = ['Home', 'Leave', 'Tasks', 'Training', 'Safety', 'Notifications', 'Letters', 'Payslips', ...(manager || profile.data?.isManager ? ['Team'] : [])];
   return (
@@ -95,10 +95,13 @@ function Shell({ name, onLogout, children }: { name: string; onLogout: () => voi
     return () => { window.removeEventListener('online', run); clearInterval(t); };
   }, [qc]);
   return (
-    <div className="mx-auto max-w-4xl p-4">
-      <header className="no-print mb-4 flex items-center justify-between">
-        <div><h1 className="text-lg font-semibold text-brand-900">Employee portal · بوابة الموظف</h1><p className="text-sm text-slate-500">{name}</p></div>
-        <Button variant="ghost" onClick={onLogout}>Sign out</Button>
+    <div className="mx-auto max-w-4xl p-3 sm:p-4">
+      <header className="no-print mb-4 flex items-center justify-between gap-3 rounded-2xl bg-brand-800 p-4 text-white shadow-md">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/15 text-base font-bold ring-1 ring-white/20">{name ? name[0] : 'A'}</span>
+          <div className="min-w-0"><h1 className="truncate text-base font-semibold">Employee portal<span className="hidden sm:inline"> · بوابة الموظف</span></h1><p className="truncate text-sm text-white/70">{name}</p></div>
+        </div>
+        <button className="shrink-0 rounded-lg border border-white/30 px-3 py-1.5 text-sm transition-colors hover:bg-white/10" onClick={onLogout}>Sign out</button>
       </header>
       {children}
     </div>

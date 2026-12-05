@@ -29,9 +29,10 @@ export default function Login() {
     login.mutate();
   };
   return (
-    <div className="flex h-full items-center justify-center bg-brand-900 p-6">
-      <form onSubmit={submit} className="w-full max-w-md space-y-3 rounded-2xl bg-white p-6">
-        <h1 className="text-2xl font-semibold">ALFRED POS</h1>
+    <div className="flex h-full items-center justify-center bg-gradient-to-br from-brand-900 via-brand-800 to-brand-600 p-6">
+      <form onSubmit={submit} className="w-full max-w-md space-y-3 rounded-3xl bg-white p-8 shadow-2xl">
+        <span className="grid h-14 w-14 place-items-center rounded-2xl bg-brand-600 text-2xl font-bold text-white shadow-md">A</span>
+        <h1 className="text-2xl font-semibold tracking-tight">ALFRED POS</h1>
         <Err error={login.error} />
         <Input placeholder={t('Business')} value={tenant} onChange={(e) => setTenant(e.target.value)} autoCapitalize="none" />
         <Input type="email" placeholder={t('Email')} value={email} onChange={(e) => setEmail(e.target.value)} autoCapitalize="none" />

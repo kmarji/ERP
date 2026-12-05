@@ -26,12 +26,14 @@ export default function Jobs() {
     const rows = list.data as Vacancy[];
     return (
       <div>
-        <h1 className="mb-3 text-xl font-semibold">{t('Open positions', 'الوظائف المتاحة')}</h1>
-        {!rows.length && <p className="text-slate-500">{t('No open positions right now.', 'لا توجد وظائف متاحة حالياً.')}</p>}
+        <div className="mb-6 rounded-3xl bg-gradient-to-br from-brand-800 to-brand-600 p-6 text-white shadow-lg">
+          <h1 className="text-2xl font-semibold tracking-tight">{t('Open positions', 'الوظائف المتاحة')}</h1>
+          <p className="mt-1 text-sm text-white/80">{t('Join our team. Apply in a few minutes.', 'انضم إلى فريقنا. قدّم في دقائق.')}</p>
+        </div>
+        {!rows.length && <p className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-slate-500">{t('No open positions right now.', 'لا توجد وظائف متاحة حالياً.')}</p>}
         {rows.map((v) => (
           <Card key={v.code}>
-            <Link className="text-lg font-medium text-brand-700 underline" to={`/${tenant}/${v.code}`}>{lang === 'ar' && v.titleAr ? v.titleAr : v.title}</Link>
-            <p className="text-sm text-slate-600">{v.branch}</p>
+            <Link className="block transition-colors hover:text-brand-900" to={`/${tenant}/${v.code}`}><span className="text-lg font-semibold text-brand-700">{lang === 'ar' && v.titleAr ? v.titleAr : v.title}</span><span className="mt-0.5 block text-sm text-slate-600">{v.branch}</span><span className="mt-2 inline-block text-sm font-medium text-brand-600">{t('View and apply', 'عرض وتقديم')} →</span></Link>
           </Card>
         ))}
       </div>
