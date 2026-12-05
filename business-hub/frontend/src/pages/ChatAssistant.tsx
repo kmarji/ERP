@@ -79,7 +79,7 @@ export default function ChatAssistant() {
               {channels.length > 1 && <Select value={active} onChange={(e) => { setChannel(e.target.value); setIssued(null); }}>{channels.map((c) => <option key={c} value={c}>{c}</option>)}</Select>}
               <Button disabled={make.isPending} onClick={() => make.mutate()}>{t('Link a chat')}</Button>
               {issued && (
-                <div className="rounded border border-slate-200 p-3">
+                <div className="rounded-lg border border-slate-200 p-3">
                   {left > 0 ? (
                     <>
                       <p>{t('Send this exact message')}{number ? <> {t('to')} <span dir="ltr">{number}</span></> : null}:</p>

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Badge, Button, Card, Empty, ErrorBox, Input, PageHeader, Select, StatusBadge, Table } from '../components/ui';
+import { Badge, Button, Card, Empty, ErrorBox, Input, PageHeader, Select, Stat, StatusBadge, Table } from '../components/ui';
 import { api } from '../lib/api';
 import { formatDate, formatJOD } from '../lib/format';
 import { useI18n } from '../lib/i18n';
@@ -23,7 +23,7 @@ export default function Payables() {
     <div className="space-y-6">
       <PageHeader title={t('Payables')} subtitle="Payment release needs a second person's approval. Confirm once the transfer has actually been made." />
       <ErrorBox error={list.error ?? request.error ?? confirm.error} />
-      <Card title="Outstanding"><div className="text-2xl font-semibold">{formatJOD(open, lang)}</div></Card>
+      <Card title="Outstanding"><Stat label="Open payables" value={formatJOD(open, lang)} /></Card>
       <Card>
         {list.data?.length === 0 ? <Empty>No payables yet. They appear when supplier invoices are posted.</Empty> : (
           <Table head={['Invoice', 'Amount', 'Due', 'Status', 'Action']}>

@@ -95,7 +95,7 @@ function Points() {
             <Field label="Minimum (°C)"><Input type="number" step="0.1" value={f.minValue} onChange={(e) => setF({ ...f, minValue: e.target.value })} /></Field>
             <Field label="Maximum (°C)"><Input type="number" step="0.1" value={f.maxValue} onChange={(e) => setF({ ...f, maxValue: e.target.value })} /></Field>
           </div>
-          <div className="rounded border border-slate-200 p-2">
+          <div className="rounded-lg border border-slate-200 p-2">
             <p className="mb-1 text-xs font-medium">Reading schedule (optional)</p>
             <div className="flex flex-wrap items-end gap-2">
               <Select className="w-32" value={pre.mode} onChange={(e) => setPre({ ...pre, mode: e.target.value as 'every' | 'count' })}><option value="count">Times a day</option><option value="every">Every N hours</option></Select>

@@ -1,4 +1,5 @@
 import { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { useI18n } from '../lib/i18n';
 
 const TIER: Record<string, string> = {
@@ -64,7 +65,23 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="py-8 text-center text-sm text-slate-400">{children}</p>;
+  return (
+    <div className="flex flex-col items-center gap-2 py-10 text-center">
+      <span className="grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-slate-400" aria-hidden>∅</span>
+      <p className="text-sm text-slate-400">{children}</p>
+    </div>
+  );
+}
+
+// A headline number. `warn` turns it red; `to` makes the tile a link.
+export function Stat({ label, value, warn, to }: { label: string; value: ReactNode; warn?: boolean; to?: string }) {
+  const tile = (
+    <div className={`rounded-xl border border-slate-200 border-s-4 bg-white p-4 shadow-sm transition-shadow ${warn ? 'border-s-red-500' : 'border-s-brand-500'} ${to ? 'hover:shadow-md' : ''}`}>
+      <div className={`text-2xl font-semibold tabular-nums tracking-tight ${warn ? 'text-red-600' : 'text-slate-900'}`}>{value}</div>
+      <div className="mt-0.5 text-xs text-slate-500">{label}</div>
+    </div>
+  );
+  return to ? <Link to={to} className="block">{tile}</Link> : tile;
 }
 
 export function ErrorBox({ error }: { error: unknown }) {
@@ -92,7 +109,7 @@ export function Table({ head, children }: { head: string[]; children: ReactNode 
 export function Tabs({ tabs, value, onChange }: { tabs: string[]; value: string; onChange: (t: string) => void }) {
   const { t: tr } = useI18n();
   return (
-    <div className="mb-5 flex gap-1 overflow-x-auto border-b border-slate-200">
+    <div className="mb-5 flex flex-wrap gap-x-1 border-b border-slate-200">
       {tabs.map((t) => (
         <button key={t} onClick={() => onChange(t)} className={`-mb-px whitespace-nowrap px-4 py-2 text-sm transition-colors ${value === t ? 'border-b-2 border-brand-600 font-medium text-brand-700' : 'border-b-2 border-transparent text-slate-500 hover:text-slate-800'}`}>
           {tr(t)}

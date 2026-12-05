@@ -50,7 +50,7 @@ function Library() {
               <Field label="Title"><Input required minLength={2} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
               <Field label="Kind"><Select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}><option>TRAINING</option><option>SOP</option></Select></Field>
             </div>
-            <Field label="Text (optional when you upload files)"><textarea className="w-full rounded border border-slate-300 p-2 text-sm" rows={5} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></Field>
+            <Field label="Text (optional when you upload files)"><textarea className="w-full rounded-lg border border-slate-300 p-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/25" rows={5} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></Field>
             <Field label="Files for employees to study"><AttachPicker value={files} onChange={setFiles} /></Field>
             <div className="grid grid-cols-3 gap-2">
               <Field label="Pass %"><Input type="number" min="1" max="100" value={f.passScore} onChange={(e) => setF({ ...f, passScore: e.target.value })} /></Field>

@@ -263,7 +263,7 @@ function Execute({ id, onDone }: { id: string; onDone: () => void }) {
       {q.data?.template.attachments?.length > 0 && <div className="mb-3 rounded bg-slate-50 p-2"><div className="mb-1 text-xs font-medium text-slate-600">Guides for this checklist</div><AttachmentList items={q.data.template.attachments} /></div>}
       <div className="space-y-3">
         {items.map((i) => (
-          <div key={i.id} className="rounded border border-slate-200 p-2 text-sm">
+          <div key={i.id} className="rounded-lg border border-slate-200 p-2 text-sm">
             <p className="font-medium">{i.label}{i.critical && <b className="ms-2 text-xs text-red-600">critical</b>}</p>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <Button type="button" variant={ans[i.id]?.ok === true ? 'primary' : 'ghost'} onClick={() => set(i.id, { ok: true })}>Pass</Button>

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Badge, Button, Card, Empty, ErrorBox, Field, Input, PageHeader, Select, StatusBadge, Table, Tabs } from '../components/ui';
+import { Badge, Button, Card, Empty, ErrorBox, Field, Input, PageHeader, Select, Stat, StatusBadge, Table, Tabs } from '../components/ui';
 import { api } from '../lib/api';
 import { formatDate, formatJOD } from '../lib/format';
 import { useList } from '../lib/lookups';
@@ -162,7 +162,7 @@ function Report() {
       <ErrorBox error={q.error} />
       {r && (
         <>
-          <Card title="Owed by marketplaces (delivered, not yet settled)"><div className="text-2xl font-semibold">{formatJOD(r.receivableFromMarketplaces)}</div></Card>
+          <Card title="Owed by marketplaces (delivered, not yet settled)"><Stat label="Receivable" value={formatJOD(r.receivableFromMarketplaces)} /></Card>
           <Card title="By marketplace">
             {r.providers.length === 0 ? <Empty>No marketplace orders yet.</Empty> : (
               <Table head={['Provider', 'Orders', 'Delivered', 'Cancelled', 'Gross delivered', 'Settled gross', 'Commission and fees', 'Effective %', 'Net payouts']}>

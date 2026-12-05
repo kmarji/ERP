@@ -390,7 +390,7 @@ function ApplicationDetail({ id }: { id: string }) {
           {(ev.flags as any[]).map((f, i) => <p key={i} className="text-sm text-amber-700"><Badge tone="MEDIUM">{f.code}</Badge> {f.message}</p>)}
           <ul className="mt-2 space-y-2 text-sm">
             {(ev.scores as any[]).map((s) => (
-              <li key={s.questionId} className="rounded border border-slate-100 p-2">
+              <li key={s.questionId} className="rounded-lg border border-slate-100 p-2">
                 <b>{s.questionId}</b> · {s.competency} · score {s.score}
                 <p className="text-slate-600">{s.reasoning}</p>
                 {(s.evidence as string[]).map((q, i) => <blockquote key={i} className="border-s-2 border-slate-300 ps-2 text-xs italic text-slate-500">{q}</blockquote>)}

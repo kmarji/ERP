@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Badge, Button, Card, Empty, ErrorBox, PageHeader, Table } from '../components/ui';
+import { Badge, Button, Card, Empty, ErrorBox, PageHeader, Stat, Table } from '../components/ui';
 import { api } from '../lib/api';
 import { formatDate, formatJOD } from '../lib/format';
 import { useI18n } from '../lib/i18n';
@@ -18,7 +18,7 @@ export default function Inventory() {
       <PageHeader title={t('Inventory')} subtitle="Quantities are in each product's base unit, valued at weighted-average cost." />
       <ErrorBox error={stock.error ?? val.error ?? rec.error ?? gl.error ?? moves.error} />
       <div className="grid gap-6 md:grid-cols-3">
-        <Card title="Total valuation"><div className="text-2xl font-semibold">{val.data ? formatJOD(val.data.totalValue, lang) : '-'}</div></Card>
+        <Card title="Total valuation"><Stat label="At cost" value={val.data ? formatJOD(val.data.totalValue, lang) : '-'} /></Card>
         <Card title="Stock vs ledger">
           {gl.data && (
             <div className="space-y-1 text-sm">

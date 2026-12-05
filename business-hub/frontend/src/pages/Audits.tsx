@@ -86,7 +86,7 @@ function Detail({ id }: { id: string }) {
       <ErrorBox error={q.error ?? err ?? done.error} />
       <div className="space-y-3">
         {items.map((i) => (
-          <div key={i.id} className="rounded border border-slate-200 p-2 text-sm">
+          <div key={i.id} className="rounded-lg border border-slate-200 p-2 text-sm">
             <p className="font-medium">{i.label} <span className="text-xs text-slate-500">weight {i.weight}</span>{i.critical && <b className="ms-2 text-xs text-red-600">critical</b>}</p>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               {['PASS', 'FAIL', 'NA'].map((r) => <Button key={r} type="button" variant={ans[i.id]?.result === r ? (r === 'FAIL' ? 'danger' : 'primary') : 'ghost'} onClick={() => set(i.id, { result: r })}>{r === 'NA' ? 'N/A' : r.charAt(0) + r.slice(1).toLowerCase()}</Button>)}

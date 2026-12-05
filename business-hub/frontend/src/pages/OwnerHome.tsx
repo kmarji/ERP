@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Button, Card, Empty, ErrorBox, PageHeader, TierBadge } from '../components/ui';
+import { Button, Card, Empty, ErrorBox, PageHeader, Stat, TierBadge } from '../components/ui';
 import { api } from '../lib/api';
 import { formatDate, formatJOD } from '../lib/format';
 import { useI18n } from '../lib/i18n';
@@ -88,11 +88,3 @@ export default function OwnerHome() {
   );
 }
 
-function Stat({ label, value, warn }: { label: string; value: number; warn?: boolean }) {
-  return (
-    <div>
-      <div className={`text-2xl font-semibold ${warn ? 'text-red-600' : 'text-slate-900'}`}>{value}</div>
-      <div className="text-xs capitalize text-slate-500">{label}</div>
-    </div>
-  );
-}

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormEvent, useState } from 'react';
-import { Badge, Button, Card, Empty, ErrorBox, Field, Input, PageHeader, Select, StatusBadge, Table, Tabs } from '../components/ui';
+import { Badge, Button, Card, Empty, ErrorBox, Field, Input, PageHeader, Select, Stat, StatusBadge, Table, Tabs } from '../components/ui';
 import { api, newKey } from '../lib/api';
 import { formatDate, formatJOD } from '../lib/format';
 import { useI18n } from '../lib/i18n';
@@ -202,7 +202,7 @@ function Report() {
         <>
           <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
             {[['Orders', d.orders], ['Total', formatJOD(d.total, lang)], ['Tax', formatJOD(d.tax, lang)], ['Refunds', `${d.refunds.count} / ${formatJOD(d.refunds.total, lang)}`], ['Net after refunds', formatJOD(d.netAfterRefunds, lang)]].map(([k, v]) => (
-              <Card key={k as string}><div className="text-xs text-slate-500">{k}</div><div className="text-lg font-semibold">{v}</div></Card>
+              <Stat key={k as string} label={k as string} value={v} />
             ))}
           </div>
           <div className="grid gap-6 lg:grid-cols-3">

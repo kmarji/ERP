@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, Empty, ErrorBox, Field, Input, PageHeader, Select, Table, Tabs } from '../components/ui';
+import { Button, Card, Empty, ErrorBox, Field, Input, PageHeader, Select, Stat, Table, Tabs } from '../components/ui';
 import { api, download } from '../lib/api';
 import { addDays, formatDate, ymd } from '../lib/format';
 import { useI18n } from '../lib/i18n';
@@ -19,10 +19,6 @@ export default function OpsDashboard() {
   );
 }
 
-const Stat = ({ label, value, bad, to }: { label: string; value: string | number; bad?: boolean; to?: string }) => {
-  const inner = <div className="rounded border border-slate-200 p-3"><div className={`text-2xl font-semibold ${bad ? 'text-red-700' : ''}`}>{value}</div><div className="text-xs text-slate-500">{label}</div></div>;
-  return to ? <Link to={to}>{inner}</Link> : inner;
-};
 
 function Dashboard() {
   const q = useQuery({ queryKey: ['ops-dash'], queryFn: () => api<any>('/ops/dashboard'), refetchInterval: 60_000 });
@@ -32,15 +28,15 @@ function Dashboard() {
       <ErrorBox error={q.error} />
       {d && (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
-            <Stat label="Overdue checklists" value={d.totals.overdueChecklists} bad={d.totals.overdueChecklists > 0} to="/checklists" />
-            <Stat label="Critical failures (7d)" value={d.totals.criticalFailures} bad={d.totals.criticalFailures > 0} to="/checklists" />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Stat label="Overdue checklists" value={d.totals.overdueChecklists} warn={d.totals.overdueChecklists > 0} to="/checklists" />
+            <Stat label="Critical failures (7d)" value={d.totals.criticalFailures} warn={d.totals.criticalFailures > 0} to="/checklists" />
             <Stat label="Open actions" value={d.totals.openActions} to="/actions" />
-            <Stat label="Overdue actions" value={d.totals.overdueActions} bad={d.totals.overdueActions > 0} to="/actions" />
+            <Stat label="Overdue actions" value={d.totals.overdueActions} warn={d.totals.overdueActions > 0} to="/actions" />
             <Stat label="Awaiting verification" value={d.totals.pendingVerification} to="/actions" />
-            <Stat label="Out-of-range readings (7d)" value={d.totals.breaches7d} bad={d.totals.breaches7d > 0} to="/food-safety" />
-            <Stat label="Failed audits (30d)" value={d.totals.failedAudits30d} bad={d.totals.failedAudits30d > 0} to="/audits" />
-            <Stat label="Overdue training" value={d.totals.overdueTraining} bad={d.totals.overdueTraining > 0} to="/training" />
+            <Stat label="Out-of-range readings (7d)" value={d.totals.breaches7d} warn={d.totals.breaches7d > 0} to="/food-safety" />
+            <Stat label="Failed audits (30d)" value={d.totals.failedAudits30d} warn={d.totals.failedAudits30d > 0} to="/audits" />
+            <Stat label="Overdue training" value={d.totals.overdueTraining} warn={d.totals.overdueTraining > 0} to="/training" />
           </div>
           <Card title="By branch">
             {d.branches.length === 0 ? <Empty>No branches in your scope.</Empty> : (
