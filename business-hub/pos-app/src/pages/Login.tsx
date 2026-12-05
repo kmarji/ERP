@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Btn, Err, Input } from '../components/ui';
 import { api, auth } from '../lib/api';
 import { useI18n } from '../lib/i18n';
+import { syncBrand } from '../theme';
 import { downloadBundle, upgradeSession } from '../lib/offline';
 
 export default function Login() {
@@ -17,6 +18,7 @@ export default function Login() {
     onSuccess: async (r) => {
       auth.set(r.accessToken);
       localStorage.setItem('pos.tenant', tenant);
+      syncBrand(tenant);
       await upgradeSession();
       void downloadBundle();
       nav('/');

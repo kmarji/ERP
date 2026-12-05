@@ -3,11 +3,11 @@ import { ReactNode } from 'react';
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { tone?: 'primary' | 'ghost' | 'danger' | 'warn' };
 export function Btn({ tone = 'primary', className = '', ...p }: BtnProps) {
   const c = { primary: 'bg-brand-600 text-white active:bg-brand-700', ghost: 'bg-white border border-slate-300 text-slate-800 active:bg-slate-100', danger: 'bg-red-600 text-white active:bg-red-700', warn: 'bg-amber-500 text-white active:bg-amber-600' }[tone];
-  return <button {...p} className={`min-h-14 rounded-xl px-5 text-lg font-medium disabled:opacity-40 ${c} ${className}`} />;
+  return <button {...p} className={`min-h-14 rounded-xl px-5 text-lg font-medium shadow-sm transition-colors active:scale-[.98] disabled:opacity-40 ${c} ${className}`} />;
 }
 
 export const Input = (p: React.InputHTMLAttributes<HTMLInputElement>) => (
-  <input {...p} className={`min-h-14 w-full rounded-xl border border-slate-300 bg-white px-4 text-lg focus:border-brand-500 focus:outline-none ${p.className ?? ''}`} />
+  <input {...p} className={`min-h-14 w-full rounded-xl border border-slate-300 bg-white px-4 text-lg focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/25 ${p.className ?? ''}`} />
 );
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose?: () => void; children: ReactNode; wide?: boolean }) {

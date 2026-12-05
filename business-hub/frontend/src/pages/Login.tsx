@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button, Card, ErrorBox, Field, Input } from '../components/ui';
 import { api, auth } from '../lib/api';
 import { useI18n } from '../lib/i18n';
+import { syncBrand } from '../theme';
 
 export default function Login() {
   const nav = useNavigate();
@@ -16,6 +17,7 @@ export default function Login() {
     onSuccess: (r) => {
       auth.set(r.accessToken);
       localStorage.setItem('bh_tenant', tenant);
+      syncBrand(tenant);
       nav('/');
     },
   });
@@ -24,9 +26,10 @@ export default function Login() {
     login.mutate();
   };
   return (
-    <div className="flex min-h-screen items-center justify-center bg-brand-50 p-6">
-      <Card className="w-full max-w-sm">
-        <h1 className="mb-1 text-xl font-semibold text-brand-900">ALFRED</h1>
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-brand-50 via-white to-brand-100 p-6">
+      <Card className="w-full max-w-sm shadow-xl">
+        <span className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-brand-600 text-lg font-bold text-white shadow-sm">A</span>
+        <h1 className="mb-1 text-xl font-semibold tracking-tight text-brand-900">ALFRED</h1>
         <p className="mb-5 text-sm text-slate-500">{t('Sign in')}</p>
         <form onSubmit={submit} className="space-y-3">
           <ErrorBox error={login.error} />

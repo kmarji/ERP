@@ -1,10 +1,11 @@
-import { Body, CanActivate, Controller, Patch, ExecutionContext, ForbiddenException, Get, Injectable, Module, NotFoundException, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, CanActivate, Controller, Patch, ExecutionContext, ForbiddenException, Get, Injectable, Module, NotFoundException, Param, Post, Put, UseGuards } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { timingSafeEqual } from 'node:crypto';
-import { IsBoolean, IsEmail, IsOptional, IsString, Matches, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, Matches, MinLength } from 'class-validator';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { currentTenantId } from '../../common/tenancy/tenant-context';
 import { Public, Roles } from '../auth/auth.decorators';
 import { TenancyService } from './tenancy.service';
 
@@ -15,6 +16,12 @@ class BootstrapDto {
   @IsString() ownerName!: string;
   @IsString() @MinLength(10) ownerPassword!: string;
   @IsOptional() @IsString() legalEntityName?: string;
+}
+
+// Keep in step with scripts/gen-themes.mjs (the apps carry the colours; the server only stores the choice).
+const THEME_IDS = ['teal', 'ocean', 'indigo', 'violet', 'rose', 'saffron', 'forest', 'graphite'];
+class ThemeDto {
+  @IsIn(THEME_IDS) theme!: string;
 }
 
 class LegalEntityDto {
@@ -75,6 +82,24 @@ class TenancyController {
   @Post('tenants/bootstrap')
   bootstrap(@Body() dto: BootstrapDto) {
     return this.svc.bootstrap(dto);
+  }
+
+  // Brand theme for every app of the business. Public: the storefront and careers pages have no login.
+  @Public() @Get('theme/:tenant')
+  async theme(@Param('tenant') slug: string) {
+    const t = await this.prisma.raw.tenant.findUnique({ where: { slug } });
+    if (!t || !t.active) throw new NotFoundException('Not found');
+    return { theme: ((t.settings as Record<string, unknown>)?.theme as string) ?? 'teal' };
+  }
+
+  @ApiBearerAuth() @Roles('OWNER') @Put('org/theme')
+  async setTheme(@Body() dto: ThemeDto) {
+    const id = currentTenantId();
+    const t = await this.prisma.raw.tenant.findUniqueOrThrow({ where: { id } });
+    const before = (t.settings as Record<string, unknown>)?.theme ?? 'teal';
+    await this.prisma.raw.tenant.update({ where: { id }, data: { settings: { ...(t.settings as object), theme: dto.theme } } });
+    await this.audit.record({ action: 'tenant.theme_changed', entityType: 'Tenant', entityId: id, before: { theme: before }, after: dto });
+    return { theme: dto.theme };
   }
 
   @ApiBearerAuth() @Get('org/legal-entities') legalEntities() {

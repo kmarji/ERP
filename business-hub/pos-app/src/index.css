@@ -1,3 +1,4 @@
+@import './themes.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -24,13 +25,13 @@ html.dark .bg-slate-100 { background-color: #182236; }
 html.dark .bg-slate-200 { background-color: #243049; }
 html.dark .bg-slate-300 { background-color: #334155; }
 html.dark .hover\:bg-slate-50:hover { background-color: #172033; }
-html.dark .bg-brand-50 { background-color: #12302d; }
-html.dark .bg-brand-100 { background-color: #164340; }
+html.dark .bg-brand-50 { background-color: rgb(var(--brand-500) / .16); }
+html.dark .bg-brand-100 { background-color: rgb(var(--brand-500) / .26); }
 html.dark .text-slate-900, html.dark .text-slate-800 { color: #f1f5f9; }
 html.dark .text-slate-700, html.dark .text-slate-600 { color: #cbd5e1; }
 html.dark .text-slate-500 { color: #94a3b8; }
 html.dark .text-slate-400 { color: #7c8aa0; }
-html.dark .text-brand-600, html.dark .text-brand-700, html.dark .text-brand-900 { color: #5eead4; }
+html.dark .text-brand-600, html.dark .text-brand-700, html.dark .text-brand-900 { color: rgb(var(--brand-300)); }
 html.dark .border-slate-100, html.dark .border-slate-200 { border-color: #1f2a40; }
 html.dark .border-slate-300 { border-color: #334155; }
 html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #1f2a40; }

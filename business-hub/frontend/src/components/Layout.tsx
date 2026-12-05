@@ -31,18 +31,21 @@ export function Layout() {
 
   return (
     <div className="flex h-screen overflow-hidden">
-      <aside className="w-60 shrink-0 overflow-y-auto bg-brand-900 text-white">
-        <div className="px-5 py-5 text-lg font-semibold tracking-tight">ALFRED</div>
-        <nav className="space-y-5 px-3 pb-6">
+      <aside className="w-64 shrink-0 overflow-y-auto bg-brand-900 text-white shadow-xl">
+        <div className="flex items-center gap-2.5 px-5 py-5">
+          <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/15 text-sm font-bold ring-1 ring-white/20">A</span>
+          <span className="text-lg font-semibold tracking-tight">ALFRED</span>
+        </div>
+        <nav className="space-y-6 px-3 pb-8">
           {groups.map((g) => (
             <div key={g}>
-              <div className="px-2 pb-1 text-xs uppercase tracking-wider text-brand-100/60">{g}</div>
+              <div className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-widest text-brand-100/50">{g}</div>
               {items.filter((n) => n.group === g).map((n) => (
                 <NavLink
                   key={n.to}
                   to={n.to}
                   end={n.to === '/'}
-                  className={({ isActive }) => `block rounded-lg px-3 py-1.5 text-sm ${isActive ? 'bg-brand-700 font-medium' : 'text-brand-100 hover:bg-brand-700/60'}`}
+                  className={({ isActive }) => `block rounded-lg border-s-2 px-3 py-1.5 text-sm transition-colors ${isActive ? 'border-brand-300 bg-white/10 font-medium text-white' : 'border-transparent text-brand-100 hover:bg-white/5 hover:text-white'}`}
                 >
                   {t(n.label)}
                 </NavLink>
@@ -52,13 +55,14 @@ export function Layout() {
         </nav>
       </aside>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex shrink-0 items-center justify-end gap-3 border-b border-slate-200 bg-white px-6 py-3 text-sm">
-          <ThemeButton className="rounded border border-slate-300 px-2 py-1 text-xs" />
-          <button className="rounded border border-slate-300 px-2 py-1 text-xs" onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}>
+        <header className="flex shrink-0 items-center justify-end gap-3 border-b border-slate-200 bg-white/80 px-6 py-2.5 text-sm backdrop-blur">
+          <ThemeButton className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs transition-colors hover:bg-slate-50" />
+          <button className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs transition-colors hover:bg-slate-50" onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}>
             {lang === 'en' ? 'العربية' : 'English'}
           </button>
-          <Link to="/me?tab=Notifications" className="relative rounded border border-slate-300 px-2 py-1 text-xs" title="Notifications">🔔{!!unread.data && <span className="ms-1 rounded-full bg-red-600 px-1.5 text-white">{unread.data}</span>}</Link>
+          <Link to="/me?tab=Notifications" className="relative rounded-lg border border-slate-300 px-2.5 py-1 text-xs transition-colors hover:bg-slate-50" title="Notifications">🔔{!!unread.data && <span className="ms-1 rounded-full bg-red-600 px-1.5 text-white">{unread.data}</span>}</Link>
           <span className="text-slate-500">{me.data?.email}</span>
+          {me.data?.email && <span className="grid h-8 w-8 place-items-center rounded-full bg-brand-100 text-xs font-semibold uppercase text-brand-700">{me.data.email[0]}</span>}
           <button
             className="text-brand-600 hover:underline"
             onClick={() => {
@@ -70,7 +74,7 @@ export function Layout() {
             {t('Sign out')}
           </button>
         </header>
-        <main ref={main} className="min-h-0 min-w-0 flex-1 overflow-y-auto p-6">
+        <main ref={main} className="min-h-0 min-w-0 flex-1 overflow-y-auto p-6 lg:p-8">
           <Outlet />
         </main>
       </div>

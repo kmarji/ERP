@@ -6,9 +6,10 @@ import { formatDate } from '../lib/format';
 import { nameOf, useList } from '../lib/lookups';
 
 import ChatAssistant from './ChatAssistant';
+import Appearance from './Appearance';
 import Roles from './Roles';
 
-const TABS = ['Organization', 'Users', 'Roles', 'Delegations', 'Integrations', 'Ask Alfred'];
+const TABS = ['Organization', 'Users', 'Roles', 'Delegations', 'Integrations', 'Appearance', 'Ask Alfred'];
 
 const Form = ({ onSubmit, children }: { onSubmit: () => void; children: ReactNode }) => (
   <form className="space-y-2" onSubmit={(e: FormEvent) => { e.preventDefault(); onSubmit(); }}>{children}</form>
@@ -68,6 +69,7 @@ export default function Settings() {
       <Tabs tabs={TABS} value={tab} onChange={setTab} />
 
       {tab === 'Roles' && <Roles />}
+      {tab === 'Appearance' && <Appearance />}
       {tab === 'Ask Alfred' && <ChatAssistant />}
 
       {tab === 'Organization' && (

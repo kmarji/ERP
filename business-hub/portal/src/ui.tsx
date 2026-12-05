@@ -16,7 +16,7 @@ export const TierBadge = ({ tier }: { tier: string }) => <Badge tone={tier}>{tie
 
 export function Card({ title, children, className = '' }: { title?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-xl border border-slate-200 bg-white p-5 shadow-sm ${className}`}>
+    <section className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm ${className}`}>
       {title && <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">{title}</h2>}
       {children}
     </section>
@@ -46,7 +46,7 @@ export function Button({ variant = 'primary', className = '', ...p }: BtnProps) 
 }
 
 export const Input = (p: React.InputHTMLAttributes<HTMLInputElement>) => (
-  <input {...p} className={`w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 ${p.className ?? ''}`} />
+  <input {...p} className={`w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/25 ${p.className ?? ''}`} />
 );
 
 export const Select = (p: React.SelectHTMLAttributes<HTMLSelectElement>) => (
